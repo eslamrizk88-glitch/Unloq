@@ -1,0 +1,15 @@
+{
+  "name": "unloq-prod-track",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed PostgreSQL production track for UNLOQ. Not deployed. Uses the same pricing and fee rules as the local sandbox.",
+  "engines": {"node": ">=24.14.0"},
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "migrate": "node src/migrate.ts"
+  },
+  "dependencies": {"pg": "8.23.1"},
+  "devDependencies": {"typescript": "7.0.2", "@types/pg": "8.23.1", "@types/node": "26.6.12"}
+}

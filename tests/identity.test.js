@@ -203,3 +203,19 @@ test('HTTP: staff actions need fresh re-authentication; buyers verify via local 
  await call('n','reserve',{id:'desk',region:'VA',cap:12599})
  assert.ok((await call('n','export')).result.export.reservations.length===1)
 })
+
+test('HTTP: each account has its own write throttle',async t=>{
+ process.env.UNLOQ_WRITES_PER_MINUTE='5'
+ const {credentials:c,url,close}=await instance()
+ t.after(async()=>{delete process.env.UNLOQ_WRITES_PER_MINUTE;await close()})
+ const jar={}
+ const call=async(who,action,params={})=>{
+  const res=await fetch(url+'/api',{method:'POST',headers:{origin:url,'content-type':'application/json','x-unloq':'local',cookie:jar[who]||''},body:JSON.stringify({action,as:c[who].email,...params})})
+  if(res.headers.has('set-cookie'))jar[who]=res.headers.get('set-cookie').split(';')[0]
+  return res.status
+ }
+ await call('buyer','login',c.buyer);await call('buyer2','login',c.buyer2)
+ const codes=[];for(let i=0;i<6;i++)codes.push(await call('buyer','watch',{id:'desk',on:true}))
+ assert.deepEqual(codes,[200,200,200,200,200,429])
+ assert.equal(await call('buyer2','watch',{id:'desk',on:true}),200)
+})
