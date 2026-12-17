@@ -56,13 +56,19 @@ const server=http.createServer((req,res)=>{
     await page.locator('dialog[open] form[data-form=elevate]').waitFor();await shot('05-stepup-ar')
     await tap('.demo-fill');await tap('dialog[open] form[data-form=elevate] button:not(.demo-fill)')
     await page.locator('dialog[open]').waitFor({state:'hidden'});await page.getByText(/مغلق/).first().waitFor()
-    await as('buyer');await tap('[data-act=home]');await tap('main [data-act="detail:desk"]')
+    // UNLOQ Plus: join from the account (simulated), then the offer waives the participation fee
+    await as('buyer');await tap('main [data-act=plusInfo]');await page.locator('dialog[open] [data-act="plus:on"]').waitFor();await shot('06a-plus-info-ar')
+    await tap('dialog[open] [data-act="plus:on"]');await page.waitForTimeout(500);await page.keyboard.press('Escape').catch(()=>{});await page.waitForTimeout(300)
+    assert.match(await page.locator('main').innerText(),/عضو/);await shot('06b-plus-member-ar')
+    await tap('[data-act=home]');await tap('main [data-act="detail:desk"]')
+    assert.match(await page.locator('dialog[open]').innerText(),/معفاة باشتراك UNLOQ Plus/)
+    await page.locator('dialog[open] [data-act="pay:desk:12000"]').waitFor()
     const offer=await page.locator('dialog[open]').innerText()
-    assert.doesNotMatch(offer,/5٪|5%/);assert.match(offer,/رسوم المشاركة عبر المنصة/);assert.match(offer,/الشروط والأحكام/);await shot('06-offer-ar')
+    assert.doesNotMatch(offer,/5٪|5%/);assert.match(offer,/رسوم المشاركة/);assert.match(offer,/الشروط والأحكام/);await shot('06-offer-ar')
     await tap('dialog[open] [data-act^="pay:desk:"]');await page.locator('dialog[open]').getByText('UQ-',{exact:false}).waitFor();await shot('07-paid-ar')
     await tap('dialog[open] [data-act=x]')
     await as('merchant');await page.locator('main [data-act^="ship:"]').first().waitFor();await shot('08-merchant-ship-ar')
-    console.log('PASS web preview: strict CSP, no outbound requests, boot '+boot+' ms, 6 roles x AR/EN, reserve -> close (step-up) -> pay; guest/buyer never see commission')
+    console.log('PASS web preview: strict CSP, no outbound requests, boot '+boot+' ms, 6 roles x AR/EN, reserve -> close (step-up) -> Plus join -> pay without participation fee; guest/buyer never see commission')
     assert.deepEqual(errors,[])
   }catch(e){console.error('FAIL',e.message,'\nerrors:',errors);process.exitCode=1}
   finally{await browser.close();server.close()}

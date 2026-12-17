@@ -69,7 +69,7 @@ function startVideos(){
 function details(d){
 
  const q=groupState(d),id=d.id
- let top='<div class="photo '+id+'">'+img(d).replace('<img','<img class="thumb"')+'</div><div class="spread"><strong class="money">'+(d.lock&&!d.lock.price?'—':money(q.price))+'</strong>'+stage(d)+'</div><p class="small">'+esc(d.spec[+ar])+'</p>'
+ let top='<div class="photo '+id+'">'+img(d).replace('<img','<img class="thumb"')+'</div><div class="spread"><strong class="money">'+(d.lock&&!d.lock.price?'—':money(d.lock&&!d.order&&d.lock.pay<d.lock.price?d.lock.pay:q.price))+'</strong>'+stage(d)+'</div>'+(d.lock&&!d.order&&d.lock.pay<d.lock.price?'<p class="small">'+t('Your UNLOQ Plus price · group price ','سعرك مع UNLOQ Plus · سعر المجموعة ')+money(d.lock.price)+'</p>':'')+'<p class="small">'+esc(d.spec[+ar])+'</p>'
  let body=''
  if(d.paused&&!d.order){body=panel(t('Group under review','الحملة قيد المراجعة'))+(d.cap&&!d.lock?btn('undo:'+id,t('Withdraw','إلغاء الحجز'),'btn full'):'')}else if(!d.lock){
   body=(temp[d.id]?'<p>'+t('Creator link · no reward paid','رابط صانع محتوى · بدون مكافأة')+'</p>':'')+'<div class="panel">'+q.rows.map(r=>line(num(r.min)+t(' reservations',' حجز')+' · '+num(r.count)+t(' eligible',' مؤهل'),(q.hit===r?icon('check',17):'')+money(r.price))).join('')+'</div><p class="small">'+num(q.count)+' / '+num(d.stock)+t(' reserved · ',' حجز · ')+num(d.watch+Number(!!d.saved))+t(' following · Closes ',' متابع · الإغلاق ')+date(d.end)+'</p>'
@@ -79,7 +79,8 @@ function details(d){
  }else if(d.order){
   body=panel(line(t('Demo receipt','إيصال تجريبي'),'UQ-'+d.order.id.slice(-8))+line(t('Status','الحالة'),stage(d))+line(t('Total','الإجمالي'),money(d.order.total))+line(t('Refunded','المسترد'),money(d.order.refunded)))+(d.refund?'':btn('account',t('Track or report','التتبع أو الإبلاغ'),'btn outline full'))
  }else if(d.lock.eligible&&Date.now()<d.lock.until){
-  body=panel(line(t('Item × 1','قطعة واحدة'),money(q.price-fee))+line(t('Platform participation fee (once)','رسوم المشاركة عبر المنصة (مرة واحدة)'),money(fee))+line(t('Commission from customer','عمولة على العميل'),money(0))+line(t('Shipping + simulated tax','الشحن والضريبة الافتراضية'),money(0))+line(t('Final demo total','الإجمالي التجريبي'),money(q.price)))+'<p>'+t('Offer expires ','العرض ينتهي ')+date(d.lock.until)+'</p><p>'+policy(d)+'</p>'+evidence(d)+btn('pay:'+id+':'+q.price,t('Simulate payment · ','محاكاة دفع · ')+money(q.price),'btn primary full')
+  const pay=d.lock.pay??q.price,waived=pay<q.price
+  body=panel(line(t('Item × 1','قطعة واحدة'),money(q.price-fee))+(waived?line(t('Participation fee · waived with UNLOQ Plus','رسوم المشاركة · معفاة باشتراك UNLOQ Plus'),'<s>'+money(fee)+'</s> '+money(0)):line(t('Platform participation fee (once)','رسوم المشاركة عبر المنصة (مرة واحدة)'),money(fee)))+line(t('Commission from customer','عمولة على العميل'),money(0))+line(t('Shipping + simulated tax','الشحن والضريبة الافتراضية'),money(0))+line(t('Final demo total','الإجمالي التجريبي'),money(pay)))+'<p>'+t('Offer expires ','العرض ينتهي ')+date(d.lock.until)+'</p><p>'+policy(d)+'</p>'+evidence(d)+btn('pay:'+id+':'+pay,t('Simulate payment · ','محاكاة دفع · ')+money(pay),'btn primary full')
  }else body=panel(!d.lock.price?t('Minimum missed. No charge.','لم يكتمل العدد. لا توجد رسوم.'):!d.lock.eligible?t('No qualifying reservation for you. No charge.','ليس لديك حجز مؤهل. لا توجد رسوم.'):t('Offer expired. No charge.','انتهى العرض دون تحصيل.'))
  openBox(nameOf(d),top+'<p class="small">'+terms()+'</p>'+body+(!d.lock?'<p class="small">'+policy(d)+'</p>'+'':btn('studio',t('Workspace','مساحة العمل'),'btn outline full')))
 }
@@ -117,6 +118,7 @@ const TERMS=[
  ['Free reservations','الحجز مجاني','Reserving is free and does not oblige you to buy. You set the maximum you are willing to pay for one unit and can edit or withdraw before the campaign closes. Saving, following or voting never counts as a reservation. Nothing is ever purchased automatically.','الحجز مجاني ولا يلزمك بالشراء. تحدد أقصى سعر تقبله لقطعة واحدة، ويمكنك التعديل أو الانسحاب قبل إغلاق الحملة. الحفظ أو المتابعة أو التصويت لا يُحتسب حجزًا. لا تتم أي عملية شراء تلقائيًا.'],
  ['Group price','سعر المجموعة','When a campaign closes, everyone eligible receives the lowest price tier that reached its minimum. That price is fixed at close and is never increased afterwards. If no tier qualifies, the campaign ends and nobody pays anything.','عند إغلاق الحملة يحصل كل المؤهلين على أقل شريحة سعر اكتمل حدها الأدنى. يُثبَّت هذا السعر عند الإغلاق ولا يُرفع بعد ذلك. إذا لم تكتمل أي شريحة تنتهي الحملة دون أن يدفع أحد شيئًا.'],
  ['Prices and fees','الأسعار والرسوم','The price shown includes the item, standard shipping and a platform participation fee of $0.99, charged once per completed order. No commission is charged to the customer. Sellers pay UNLOQ a separate commission under their seller agreement; it is never added to your price. Taxes, where applicable, are shown separately before you pay. There are no hidden charges.','السعر المعروض يشمل السلعة والشحن العادي ورسوم مشاركة عبر المنصة قدرها 0.99 دولار تُحصَّل مرة واحدة لكل طلب مكتمل. لا توجد عمولة على العميل. يدفع البائعون للمنصة عمولة منفصلة وفق اتفاقية البائع، ولا تُضاف أبدًا إلى سعرك. الضرائب إن وُجدت تظهر منفصلة قبل الدفع. لا توجد رسوم مخفية.'],
+ ['UNLOQ Plus (optional)','اشتراك UNLOQ Plus (اختياري)','UNLOQ Plus is an optional monthly membership. While it is active, the participation fee is waived on your completed orders. It never changes group prices, tier counts, stock or eligibility, and non-members never pay more. Cancelling stops renewal; benefits continue until the end of the period already paid. Plus is not required to reserve or buy.','اشتراك UNLOQ Plus اشتراك شهري اختياري. طوال مدة تفعيله تُعفى طلباتك المكتملة من رسوم المشاركة. لا يغيّر أسعار المجموعة أو عدد الحجوزات أو المخزون أو الأهلية، ولا يدفع غير الأعضاء أكثر. الإلغاء يوقف التجديد وتستمر المزايا حتى نهاية الفترة المدفوعة. الاشتراك ليس شرطًا للحجز أو الشراء.'],
  ['Paying for an offer','الدفع','You pay only if you accept the final offer before it expires. Each buyer may place one order per campaign. When you pay, the exact offer terms you accepted are recorded with your order.','تدفع فقط إذا قبلت العرض النهائي قبل انتهاء مدته. لكل مشترٍ طلب واحد في كل حملة. عند الدفع تُسجَّل شروط العرض التي وافقت عليها مع طلبك.'],
  ['Shipping and delivery','الشحن والتوصيل','The seller ships within the delivery time stated on the offer and adds tracking where available. Please confirm delivery in your account when your order arrives.','يشحن البائع خلال مدة التوصيل المذكورة في العرض ويضيف رقم التتبع إن وُجد. يرجى تأكيد الاستلام من حسابك عند وصول الطلب.'],
  ['Returns, refunds and disputes','الإرجاع والاسترداد والشكاوى','You may return an item to the seller within 14 days of delivery. You can open a return, damage or non-delivery case from your order; the risk team reviews it. On a full refund, the participation fee is refunded too.','يمكنك إرجاع السلعة للبائع خلال 14 يومًا من الاستلام. يمكنك فتح شكوى إرجاع أو تلف أو عدم استلام من طلبك ويراجعها فريق المخاطر. عند الاسترداد الكامل تُرَد رسوم المشاركة أيضًا.'],
@@ -178,9 +180,23 @@ function cases(){
 }
 function alerts(){return group(t('Notifications','الإشعارات'),db.notes.map(n=>box(nameOf(n),date(n.ts))))}
 // Account controls shared by every signed-in role
+function plusBox(){
+ const p=db.plus;if(!p)return ''
+ const price=money(p.price)
+ if(p.active)return group('UNLOQ Plus',[box(t('Member','عضو'),(p.canceled?t('Cancelled · benefits until ','ملغي · المزايا سارية حتى '):t('Renews ','يتجدد ')+t('(simulated) ','(تجربة) '))+date(p.until)+' · '+t('Saved so far ','وفّرت لحد دلوقتي ')+money(p.saved),p.canceled?btn('plus:on',t('Keep Plus','استمرار الاشتراك')):btn('plusOff',t('Cancel','إلغاء'),'btn outline'))])
+ return group('UNLOQ Plus',[box(price+t(' / month · optional',' شهريًا · اختياري'),t('No participation fee on your completed orders. Same group prices for everyone. Cancel anytime. Simulation: no card is charged.','بدون رسوم مشاركة على طلباتك المكتملة. نفس أسعار المجموعة للجميع. تقدر تلغي في أي وقت. تجربة: لا يتم خصم أي مبلغ.'),btn('plusInfo',t('Learn more','اعرف أكتر'),'btn outline'))])
+}
+function plusInfo(){
+ const p=db.plus,rows=[
+  [t('No participation fee','بدون رسوم مشاركة'),t('Members pay $0 instead of $0.99 on every completed order while the membership is active.','الأعضاء بيدفعوا 0 بدل 0.99 دولار على كل طلب مكتمل طول فترة الاشتراك.')],
+  [t('Same price for everyone','نفس السعر للكل'),t('Plus never changes group prices, tier counts, stock or who qualifies. Non-members never pay more.','Plus مبيغيّرش أسعار المجموعة ولا عدد الحجوزات ولا المخزون ولا مين مؤهل. غير الأعضاء مش بيدفعوا أكتر.')],
+  [t('Worth it if you buy often','مفيد لو بتشتري كتير'),t('At '+fmt(p.price)+' a month it pays for itself from the third completed order in a month.','بسعر '+fmt(p.price)+' في الشهر بيغطي نفسه من تالت طلب مكتمل في الشهر.')],
+  [t('Cancel anytime','إلغاء في أي وقت'),t('Cancelling stops renewal. Benefits stay until the end of the paid month.','الإلغاء بيوقف التجديد، والمزايا بتفضل لحد آخر الشهر المدفوع.')]]
+ openBox('UNLOQ Plus','<div class="panel">'+rows.map(([a,b])=>'<p><b>'+a+'</b><br>'+b+'</p>').join('')+'</div><p class="small">'+t('Simulation: joining records a membership but charges nothing. Terms and conditions apply.','تجربة: الاشتراك بيتسجل من غير خصم أي مبلغ. تطبق الشروط والأحكام.')+' '+btn('terms',t('Read the terms','اقرأ الشروط والأحكام'),'under')+'</p>'+btn('plus:on',t('Join UNLOQ Plus · ','اشترك في UNLOQ Plus · ')+money(p.price)+t(' / month',' شهريًا'),'btn primary full')+btn('x',t('Not now','مش دلوقتي'),'btn outline full'))
+}
 function selfService(){
  const u=db.user
- return group(t('Account and privacy','الحساب والخصوصية'),[
+ return plusBox()+group(t('Account and privacy','الحساب والخصوصية'),[
   box(t('Email','البريد'),'<bdi>'+esc(u.email)+'</bdi> · '+(u.verified?t('Confirmed','مؤكد'):'<b class="warn">'+t('Not confirmed','غير مؤكد')+'</b>'),u.verified?'':btn('verifyEmail',t('Confirm','تأكيد'))),
   ...(u.mfa?[box(t('Two-step sign-in','التحقق بخطوتين'),!u.mfa.enrolled?t('Required for staff actions','مطلوب لإجراءات فريق العمل'):u.mfa.until>Date.now()?t('Verified until ','مؤكد حتى ')+date(u.mfa.until):t('On · confirm before staff actions','مفعّل · أكّد قبل إجراءات فريق العمل'),btn(u.mfa.enrolled?'elevate':'mfaSetup',u.mfa.enrolled?t('Verify now','تأكيد الآن'):t('Set up','إعداد'),'btn outline'))]:[]),
   box(t('Email copies of notices','نسخة بريد من الإشعارات'),(u.prefs?.email?t('On','مفعّل'):t('Off','متوقف'))+' · '+t('Local outbox only','صندوق محلي فقط'),btn('prefs',u.prefs?.email?t('Turn off','إيقاف'):t('Turn on','تشغيل'),'btn outline')),
@@ -204,7 +220,7 @@ function studio(){
  if(r==='admin'||r==='finance'){
   const sum=k=>money(db.ledger.reduce((s,x)=>s+x[k],0))
   body+=stats([[t('Collected, net','صافي المحصل'),sum('customer')],[t('Platform revenue','إيراد المنصة'),sum('platform')],[t('Merchant net','صافي التجار'),sum('merchant')]])+
-   '<div class="row">'+btn('calc',t('Profit calculator','حاسبة الأرباح'),'btn primary')+btn('csv',t('Ledger CSV','تصدير القيود'),'btn outline')+btn('insights',t('Operations brief','ملخص التشغيل'),'btn outline')+'</div>'
+   (db.plusStats?stats([[t('Plus members','أعضاء Plus'),num(db.plusStats.members)],[t('Plus monthly (simulated)','دخل Plus الشهري (تجربة)'),money(db.plusStats.monthly)],[t('Fees waived','رسوم معفاة'),money(db.plusStats.waived)]]):'')+'<div class="row">'+btn('calc',t('Profit calculator','حاسبة الأرباح'),'btn primary')+btn('csv',t('Ledger CSV','تصدير القيود'),'btn outline')+btn('insights',t('Operations brief','ملخص التشغيل'),'btn outline')+'</div>'
  }
  if(r==='creator'){
   body+=group(t('Attribution links','روابط تتبع الإحالات'),db.deals.map(d=>{
@@ -349,6 +365,10 @@ async function click(e){
  case 'elevate':return elevateBox()
  case 'mfaSetup':{const out=await api('mfaSetup');return openBox(t('Add to your authenticator','أضف المفتاح للتطبيق'),'<p>'+t('Shown once. Add this key as a time-based (TOTP) account, then enter the code.','بيظهر مرة واحدة بس. ضيف المفتاح كحساب TOTP في التطبيق وبعدين اكتب الكود.')+'</p><textarea readonly dir="ltr" rows="3">'+esc(out.secret)+'</textarea>'+form('mfaConfirm',input('code',t('6-digit code','الكود من 6 أرقام'),'','text','inputmode="numeric" pattern="[0-9]{6}" dir="ltr"'),t('Turn on','تفعيل')))}
  case 'prefs':return refresh('prefs',{email:!db.user.prefs.email})
+ case 'plusInfo':return plusInfo()
+ case 'plus':await refresh('plus',{on:true});return notice(t('UNLOQ Plus is active. Simulation: nothing was charged.','اشتراك UNLOQ Plus اتفعّل. تجربة: مفيش أي مبلغ اتخصم.'))
+ case 'plusOff':return confirmBox(t('Cancel UNLOQ Plus? Benefits stay until the end of this month.','إلغاء UNLOQ Plus؟ المزايا هتفضل لحد آخر الشهر ده.'),'plusOffYes')
+ case 'plusOffYes':return refresh('plus',{on:false})
  case 'export':{const out=await api('export');const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([JSON.stringify(out.export,null,2)],{type:'application/json'}));a2.download='UNLOQ-my-data.json';a2.click();setTimeout(()=>URL.revokeObjectURL(a2.href),1500);return notice(t('Your data file is ready.','ملف بياناتك جاهز.'))}
  case 'erase':return confirmBox(t('Ask to delete your account? Risk reviews it. Order and payment records stay for accounting.','تطلب حذف حسابك؟ فريق المخاطر بيراجع الطلب. سجلات الطلبات والمدفوعات بتفضل للمحاسبة.'),'eraseYes')
  case 'eraseYes':await refresh('erase',{});return notice(t('Deletion request sent for review.','اتبعت طلب الحذف للمراجعة.'))

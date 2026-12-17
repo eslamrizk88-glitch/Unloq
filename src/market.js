@@ -1,7 +1,7 @@
 import {uid,termsHash,DISCLOSURE,hash,token} from './store.js'
 import {operations} from './operations.js'
 import {trackStatus} from './providers.js'
-import {check,integer,string,allocation,calculate,offer,DAY} from './rules.js'
+import {check,integer,string,allocation,calculate,offer,DAY,FEE,PLUS} from './rules.js'
 export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
   const log=(who,act,ref)=>run('INSERT INTO audit(uid,action,ref,ts) VALUES(?,?,?,?)',who,act,ref,clock())
   const note=(who,en,ar)=>run('INSERT INTO notes(uid,en,ar,ts) VALUES(?,?,?,?)',who,en,ar,clock())
@@ -12,6 +12,7 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
     if(u&&JSON.parse(u.prefs).email!==false)mail(who,'notice',en+' · '+ar,'In-app notice copy. Local outbox only; nothing is sent.')
   }
   const ops=operations({one,all},clock)
+  const plus=uid=>one('SELECT * FROM subscriptions WHERE uid=? AND until>? ORDER BY until DESC LIMIT 1',uid,clock())
   const active=id=>one("SELECT * FROM merchants WHERE uid=? AND status='approved'",id)
   function price(d){
     const terms=JSON.parse(d.terms)
@@ -40,7 +41,7 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
   }
   function refund(o,amount){
     const n=o.refunded+integer(amount)
-    const before=allocation(o.total,o.refunded),after=allocation(o.total,n)
+    const before=allocation(o.total,o.refunded,o.fee),after=allocation(o.total,n,o.fee)
     post(o.id,before,after,'refund:'+o.id+':'+n)
     run("UPDATE orders SET refunded=?,state=? WHERE id=?",n,n===o.total?'refunded':o.state,o.id)
     run("DELETE FROM settlements WHERE oid=? AND state='pending'",o.id)
@@ -55,7 +56,7 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
     const request=()=>{const row=one('SELECT * FROM requests WHERE id=? AND campaign IS NULL',id);check(row,'MISSING');return row}
     const summary=r=>JSON.parse(r.details).votes+one('SELECT COUNT(*) n FROM votes WHERE request=?',r.id).n
     // M1: new reservations, payments, requests and seller applications need a verified email
-    if(['reserve','pay','request','apply'].includes(a))check(u.verified,'VERIFY',403)
+    if(['reserve','pay','request','apply','plus'].includes(a))check(u.verified,'VERIFY',403)
     switch(a){
       case 'watch': case 'vote':{
         role('buyer')
@@ -170,7 +171,9 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
         role('buyer')
         const d=getDeal()
         const r=one("SELECT * FROM reservations WHERE uid=? AND deal=? AND state='eligible'",me,id)
-        check(r&&d.locked===p.total&&p.currency==='USD'&&p.confirm===true,'OFFER')
+        // Plus status is checked here, on the server, at payment time and frozen on the order
+        const fee=plus(me)?0:FEE,total=d.locked-FEE+fee
+        check(r&&total===p.total&&p.currency==='USD'&&p.confirm===true,'OFFER')
         // The buyer must confirm the exact terms version shown to them
         check(p.terms===termsHash(d.terms),'TERMS')
         const prior=one('SELECT id FROM orders WHERE buyer=? AND deal=?',me,id)
@@ -178,8 +181,8 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
         check(!d.paused&&active(d.merchant)&&d.deadline+DAY>now,'EXPIRED')
         check(one('SELECT COUNT(*) n FROM orders WHERE deal=?',id).n<JSON.parse(d.terms).stock,'STOCK')
         const oid=uid()
-        run("INSERT INTO orders(id,deal,buyer,merchant,referral,total,state,created,terms,consent) VALUES(?,?,?,?,?,?,'paid',?,?,?)",oid,id,me,d.merchant,r.referral,d.locked,now,p.terms,now)
-        post(oid,{customer:0,merchant:0,platform:0},allocation(d.locked),'capture:'+oid)
+        run("INSERT INTO orders(id,deal,buyer,merchant,referral,total,state,created,terms,consent,fee) VALUES(?,?,?,?,?,?,'paid',?,?,?,?)",oid,id,me,d.merchant,r.referral,total,now,p.terms,now,fee)
+        post(oid,{customer:0,merchant:0,platform:0},allocation(total,0,fee),'capture:'+oid)
         note(d.merchant,'New demo order','طلب تجريبي جديد');note(me,'Demo payment recorded','تم تسجيل الدفع التجريبي')
         return {id:oid}
       }
@@ -224,7 +227,7 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
         check(o.state==='delivered'&&!o.paidout&&!one("SELECT id FROM cases WHERE oid=? AND status='open'",id),'HOLD')
         const match=one('SELECT * FROM reconciliation WHERE oid=? ORDER BY rowid DESC LIMIT 1',id)
         check(match&&match.reported===o.total-o.refunded&&match.expected===match.reported,'MISMATCH')
-        const amount=allocation(o.total,o.refunded).merchant
+        const amount=allocation(o.total,o.refunded,o.fee).merchant
         if(a==='settle'){
           role('finance')
           check(!one('SELECT id FROM settlements WHERE oid=?',id),'EXISTS')
@@ -233,6 +236,21 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
           role('admin')
           check(run("UPDATE settlements SET checker=?,state='posted' WHERE oid=? AND maker<>? AND state='pending' AND amount=?",me,id,me,amount).changes,'HOLD')
           run('UPDATE orders SET paidout=? WHERE id=?',amount,id)
+        }
+        break
+      }
+      case 'plus':{
+        // Optional membership. Simulated: no card is charged. It never changes prices, tiers or anyone's eligibility.
+        role('buyer');check(typeof p.on==='boolean')
+        const current=plus(me)
+        if(p.on){
+          if(current?.canceled)run('UPDATE subscriptions SET canceled=NULL WHERE id=?',current.id)
+          else if(!current)run("INSERT INTO subscriptions(id,uid,plan,price,started,until,mode) VALUES(?,?,'plus-monthly',?,?,?,'simulated')",uid(),me,PLUS.price,now,now+PLUS.days*DAY)
+          notify(me,'UNLOQ Plus is active (simulation)','اشتراك UNLOQ Plus مفعّل (تجربة)')
+        }else{
+          check(current,'MISSING')
+          // Cancelling stops renewal; benefits stay until the end of the period already covered
+          if(!current.canceled)run('UPDATE subscriptions SET canceled=? WHERE id=?',now,current.id)
         }
         break
       }
@@ -293,12 +311,13 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
   }
   function snapshot(u){
     const me=u?.id??'',role=u?.role??'guest'
+    const member=role==='buyer'?plus(me):null
     const deals=all('SELECT * FROM deals ORDER BY rowid').map(d=>{
       const terms=JSON.parse(d.terms)
       const r=one('SELECT * FROM reservations WHERE uid=? AND deal=?',me,d.id)
       const saved=!!one('SELECT 1 FROM saved WHERE deal=? AND uid=?',d.id,me)
       const order=one('SELECT id,total,refunded,state,tracking FROM orders WHERE deal=? AND buyer=?',d.id,me)
-      const lock=d.state==='closed'?{price:d.locked,eligible:r?.state==='eligible',until:d.deadline+DAY}:null
+      const lock=d.state==='closed'?{price:d.locked,pay:d.locked&&member?d.locked-FEE:d.locked,eligible:r?.state==='eligible',until:d.deadline+DAY}:null
       const quote=price(d)
       const evidence=one('SELECT version,hash,disclosure,region,ts FROM offer_versions WHERE deal=? ORDER BY version DESC LIMIT 1',d.id)
       return {...terms,terms:termsHash(d.terms),evidence,end:d.deadline,quote,paused:d.paused,stock:terms.stock,cap:r?.cap??null,waiting:r?.state==='waiting',
@@ -320,6 +339,15 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
       requests.push({...data,id:r.id,mine,voted,bids,campaign:r.campaign})
     }
     const output={user:u?{role,name:u.name,email:u.email}:null,deals,requests}
+    if(role==='buyer'){
+      const last=one('SELECT * FROM subscriptions WHERE uid=? ORDER BY until DESC LIMIT 1',me)
+      const waived=one('SELECT COUNT(*) n FROM orders WHERE buyer=? AND fee=0 AND refunded<total',me).n
+      output.plus={price:PLUS.price,days:PLUS.days,active:!!member,until:member?.until??null,canceled:!!member?.canceled,saved:waived*FEE,ever:!!last}
+    }
+    if(['admin','finance'].includes(role)){
+      const n=one('SELECT COUNT(DISTINCT uid) n FROM subscriptions WHERE until>?',clock()).n
+      output.plusStats={members:n,monthly:n*PLUS.price,waived:one('SELECT COUNT(*) n FROM orders WHERE fee=0 AND refunded<total').n*FEE}
+    }
     if(!u)return output
     output.notes=all('SELECT en,ar,ts FROM notes WHERE uid=? ORDER BY id DESC LIMIT 20',me)
     output.merchant=one('SELECT company,status FROM merchants WHERE uid=?',me)
@@ -334,10 +362,10 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
     if(['risk','admin'].includes(role))output.audit=all('SELECT action,ref,ts FROM audit ORDER BY id DESC LIMIT 30')
     if(['merchant','admin','finance','buyer','risk'].includes(role)){
       const where=role==='merchant'?'merchant=?':role==='buyer'?'buyer=?':'1=?'
-      output.orders=all('SELECT id,deal,merchant,total,refunded,state,tracking,created,paidout FROM orders WHERE '+where+' ORDER BY created DESC',where==='1=?'?1:me).map(o=>{
+      output.orders=all('SELECT id,deal,merchant,total,refunded,state,tracking,created,paidout,fee FROM orders WHERE '+where+' ORDER BY created DESC',where==='1=?'?1:me).map(o=>{
         o.carrier=trackStatus(o.tracking)?.status||null
         if(role==='buyer')return {id:o.id,deal:o.deal,total:o.total,refunded:o.refunded,state:o.state,tracking:o.tracking,carrier:o.carrier}
-        const net=allocation(o.total,o.refunded)
+        const net=allocation(o.total,o.refunded,o.fee)
         const rec=one('SELECT * FROM reconciliation WHERE oid=? ORDER BY rowid DESC LIMIT 1',o.id)
         return {...o,net,balance:net.merchant-o.paidout,settlement:one('SELECT state FROM settlements WHERE oid=?',o.id)?.state,
           matched:!!rec&&rec.expected===net.customer&&rec.reported===net.customer}

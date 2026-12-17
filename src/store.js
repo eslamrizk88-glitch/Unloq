@@ -22,7 +22,7 @@ function migrate(db){
   const add={
     users:[['verified','INTEGER NOT NULL DEFAULT 0'],['mfa','TEXT'],['mfa_pending','TEXT'],['mfa_step','INTEGER NOT NULL DEFAULT -1'],['prefs',`TEXT NOT NULL DEFAULT '{"email":true}'`]],
     sessions:[['elevated','INTEGER NOT NULL DEFAULT 0'],['created','INTEGER NOT NULL DEFAULT 0']],
-    orders:[['terms','TEXT'],['consent','INTEGER']]
+    orders:[['terms','TEXT'],['consent','INTEGER'],['fee','INTEGER NOT NULL DEFAULT 99']]
   }
   for(const [table,list] of Object.entries(add)){
     const have=columns(table)

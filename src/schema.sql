@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS orders (
  id TEXT PRIMARY KEY, deal TEXT REFERENCES deals, buyer TEXT REFERENCES users, merchant TEXT REFERENCES users,
  referral TEXT REFERENCES creators, total INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0,
  state TEXT NOT NULL, tracking TEXT, created INTEGER NOT NULL, paidout INTEGER NOT NULL DEFAULT 0,
- terms TEXT, consent INTEGER,
+ terms TEXT, consent INTEGER, fee INTEGER NOT NULL DEFAULT 99 CHECK(fee IN (0,99)),
  UNIQUE(deal,buyer), CHECK(refunded>=0 AND refunded<=total)
 );
 CREATE TABLE IF NOT EXISTS postings (
@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS settlements (
 CREATE TABLE IF NOT EXISTS reconciliation (
  id TEXT PRIMARY KEY,oid TEXT REFERENCES orders,expected INTEGER,reported INTEGER,ts INTEGER
 );
+CREATE TABLE IF NOT EXISTS subscriptions (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, plan TEXT NOT NULL, price INTEGER NOT NULL,
+ started INTEGER NOT NULL, until INTEGER NOT NULL, canceled INTEGER, mode TEXT NOT NULL DEFAULT 'simulated'
+);
+CREATE INDEX IF NOT EXISTS my_plus ON subscriptions(uid,until);
 CREATE INDEX IF NOT EXISTS my_orders ON orders(buyer,created);
 CREATE INDEX IF NOT EXISTS merchant_orders ON orders(merchant,created);
 CREATE INDEX IF NOT EXISTS notes_user ON notes(uid,id);
