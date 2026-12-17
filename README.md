@@ -13,7 +13,7 @@ npm run smoke
 npm start
 ```
 
-Open http://127.0.0.1:4174 on the same machine. The first start writes eight local accounts to data/local-accounts.txt with random passwords. Use test identities only. Keep that file private. CLI options include `node server.js --port 5180`. Environment variables are read from the current shell. No automatic .env loading. The runtime refuses production mode. The optional AI integration is off unless UNLOQ_LOCAL_MODEL names a preinstalled local model on 127.0.0.1 port 11434.
+Open http://127.0.0.1:4174 on the same machine. The first start writes eight local accounts to data/local-accounts.txt with random passwords. Staff lines (admin, finance, risk) carry a fourth column: a TOTP secret for an authenticator app. Staff actions ask for the password and a current 6-digit code, valid for 15 minutes. New signups must confirm their email from the local mailbox in Account before reserving; nothing is ever sent. Recovery codes are written to data/outbox.log on the machine running the server. Use test identities only. Keep that file private. CLI options include `node server.js --port 5180`. Environment variables are read from the current shell. No automatic .env loading. The runtime refuses production mode. The optional AI integration is off unless UNLOQ_LOCAL_MODEL names a preinstalled local model on 127.0.0.1 port 11434.
 
 ## Structure
 
@@ -34,3 +34,12 @@ The core checks use temporary databases. The optional tests/ui.cjs harness requi
 ## Important boundaries
 
 Single-process local development only. The seeded numbers are synthetic baseline counts. Individual reservations after startup are persisted, cancellable and subject to one active record per buyer and deal. Every simulated order requires a separate confirmation with the locked total. No credit card, bank, identity, real supplier, customer data, live order or legal approval is represented by these examples. The new app and the original hosted demo have separate storage. Run the tests and review the implementation plan before extending this to any shared environment.
+
+## Milestone work (December 2026)
+
+- M1 identity and consumer controls: `src/identity.js`, `src/security.js`, schema version 2 with automatic upgrade from version 1 (existing accounts stay usable and count as verified). Rollback: restore a pre-upgrade backup made with `npm run backup`.
+- M2 production track: `prod/` (TypeScript, PostgreSQL migrations with rollback, roles, row security). `cd prod && npm install && npm run typecheck && npm test` starts a disposable PostgreSQL 16 cluster. Nothing is deployed.
+- M3 provider sandbox: `src/providers.js` (fakes only, off by default; `UNLOQ_PROVIDERS=fake` for tests) and `src/ledger.js` (double-entry, the brief's 70-order example as a test).
+- M4 compliance tooling: `src/compliance.js`. M5 offline shell: `public/sw.js`.
+- Browser suites: `npm run ui` (needs Playwright + Chromium) and `npm run mobile:ui`.
+- See docs/PROGRESS.md for evidence and gaps, docs/DEPLOYMENT_PLAN.md for the private staging plan.

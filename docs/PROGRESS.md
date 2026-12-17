@@ -1,22 +1,48 @@
-# Handoff status · UNLOQ 3 local
+# Handoff status · UNLOQ 3.1 local (17 Dec 2026)
 
-| Area | Implemented here | Pending commercial integration |
+Work done in a phone-only cloud session (Linux container, Node 24.24.0, Chromium via Playwright, PostgreSQL 16). Everything below is **simulation or local test evidence**. Nothing is live, deployed, charged or sent.
+
+## Completion matrix
+
+| Item | State | Evidence |
 | --- | --- | --- |
-| Buyer | Local accounts, separate sessions, saves, requests, votes, caps, waitlist, withdrawals, held offers, receipts, shipment state and case history | Verified identity and addresses, full self-service and consumer policies |
-| Merchant | Private tier offers, anonymized request groups of at least ten, own orders and manual tracking | Real supply authorization, stock systems, seller contracts and carrier |
-| Creator | Local attribution links, signed-in opens and retained order value | Moderation and any separately approved compensation program |
-| Admin | Approval with reason, group close, safety pause, settlement approval, journal, audit and calculator | Production controls, staff MFA, UI pagination, durable background workers |
-| Finance | Integer-cent balanced allocations, CSV, manual reconciliation, maker and checker, reversal and seller debt | Actual provider events, bank imports, tax, processing fees, collection of balances |
-| Risk | Mock merchant decision, complaint and return resolution, mismatch history, volume summary and pause | Actual KYB, sanctions screening, regulatory thresholds, evidence retention and operational controls |
-| Analytics | Numeric summary and model adapter restricted to an optional local endpoint | Actual local model installation and model evaluation |
-| Delivery | Bilingual web app on loopback, local media, SQLite, private credentials generated on first run | Hosted multi-device environment, PostgreSQL and native store apps |
+| Baseline check, unit/HTTP tests, smoke, mobile engine | ✅ passed before any change | baseline commit, 17/17 tests |
+| Six roles · Arabic RTL + English LTR · 360/390/768 touch | ✅ tested | `tests/roles.cjs` (guest + 6 roles × 2 languages × 3 widths, overflow, direction, broken text, touch-target size, accessibility gate) |
+| Full flow: reserve → close → pay → ship → deliver → reconcile → settle → release → return → refund → seller debt | ✅ tested by taps | `tests/roles.cjs`, `tests/ui.cjs`, `mobile/ui.cjs` |
+| Private mobile walkthrough (`mobile/dist`) | ✅ tested | `mobile/test.cjs` (engine) + `mobile/ui.cjs` (browser, 6 roles × AR/EN × 3 widths, reset) |
+| **Defects fixed** | ✅ | negative seller balance shown as `$-114.00` → "Seller owes $114.00"; English specs scrambled inside Arabic lines (bidi isolation); every button threw when the app had no data (offline/start-up failure) |
+| M1 email verification, local outbox, hashed single-use expiring tokens | ✅ implemented + tested | `src/identity.js`, `tests/identity.test.js` |
+| M1 recovery (no account discovery, revokes all sessions) | ✅ | same |
+| M1 staff TOTP enrollment + password+code step-up (15 min), replay and skew handling | ✅ | RFC 6238 vector test; browser step-up with auto-retry |
+| M1 unverified buyers cannot reserve, pay, request or apply | ✅ | HTTP + browser tests |
+| M1 expired session keeps the draft | ✅ request and reservation forms | browser test |
+| M1 immutable offer evidence (version, hash, disclosures, approver, reason) and buyer consent to exact terms hash | ✅ | append-only trigger, `TERMS` rejection test |
+| M1 notice preferences, data export, risk-reviewed erasure (no self-review, open orders block, ledger kept) | ✅ | `tests/identity.test.js` |
+| M1 schema upgrade v1 → v2 | ✅ | upgrade test |
+| M1 seller evidence upload, stock guarantee signing, returns/addresses self-service, policy pages | ⏳ not done | needs owner decisions and expert-reviewed policy text |
+| M2 TypeScript + PostgreSQL track: migrations with rollback, least-privilege roles, row security, serializable retries, lock ordering, idempotent events | ✅ | `prod/`, typecheck clean, 7 tests on a real disposable cluster |
+| M2 exit: last unit bought concurrently by 8 OS processes → exactly 1 order | ✅ | `prod/test/store.test.ts` |
+| M2 exit: database crash during close → atomic; backup restored to isolated DB with equal ledger | ✅ | same |
+| M2 per-account write throttle | ✅ | HTTP test |
+| M2 React UI, HTTP server on PostgreSQL, durable scheduler worker | ⏳ not done | the local server still runs on SQLite; `prod/` is the storage layer only |
+| M3 provider interfaces + deterministic fakes (KYB, hosted checkout, tax placeholder, carrier, messaging disabled) | ✅ | `src/providers.js` |
+| M3 signed events over raw bytes, stale/tampered rejection, duplicates, out-of-order refunds, wrong amount/account/order/currency → review queue, refund+chargeback double reimbursement blocked | ✅ | `tests/providers.test.js` |
+| M3 double-entry ledger; brief's 70-order example ($8,469.30 / $69.30 / $420 / $489.30 / $7,980 → $482.31 after one refund); tax/shipping separate; seller-borne processing; debt after payout | ✅ | same |
+| M3 real provider adapters, bank imports | ⛔ blocked | needs merchant-of-record decision, provider accounts, test credentials |
+| M4 versioned rules with independent reviewer and explicit activation (no auto-enable); cohort suppression for seller exports | ✅ | `src/compliance.js`, `tests/compliance.test.js` |
+| M4 moderation, search, analytics, cross-browser QA | ⏳ not done | Chromium only |
+| M5 offline read-only shell, no API caching, safe cache invalidation | ✅ | `public/sw.js`, `tests/offline.cjs` |
+| M5 native Android/iOS packages, store submission | ⛔ blocked | needs developer accounts and signing keys (owner) |
+| Private staging deployment | 📝 plan only | `docs/DEPLOYMENT_PLAN.md` |
 
-## Evidence
+## How to rerun
 
-Node 24.24.0 on Linux. The core suite exercises server routes through real loopback HTTP and temporary SQLite databases, projection templates in both languages, a local model stub, independent tier eligibility, waitlists, expiry, duplicated payment attempts, permissions, referral attribution, private bids, shipping, settlement and reversal. It includes parent and nested tests. The independent smoke check fetches the catalog, JS, CSS, WebP and MP4 files. A backup integrity check was performed.
+```
+npm run check && npm test && npm run smoke && npm run mobile:test   # no dependencies
+npm run ui && npm run mobile:ui                                     # needs Playwright + Chromium
+cd prod && npm install && npm run typecheck && npm test             # needs PostgreSQL 16 binaries
+```
 
-A browser check inspected the guest home and Arabic reservation details, then English navigation through the managed preview. Its reverse proxy needed a second loopback port in the QA copy only. The packaged server only accepts its actual port. The optional full Playwright run could not start because the local Chromium launcher had no installed browser binary. That suite is included for the next environment. The template suite is not a replacement for that browser test. Windows, macOS, physical phones, Claude Code execution, external providers, live payments, true identity verification, legal review, load and production security have not been tested.
+## Not tested
 
-## Next work
-
-Run the kickoff text. Reconfirm baseline, automate all browser flows, then implement M1 in docs/BUILD_PLAN.md. Document evidence as each acceptance criterion passes.
+Real phones, iOS Safari, Firefox, Windows/macOS, load, penetration testing, real providers, real email, legal/tax/Sharia review. The mobile walkthrough is a simulation with a role picker; it is not a security boundary and must not ship in an authenticated build.
