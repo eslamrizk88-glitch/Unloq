@@ -80,6 +80,8 @@ let front=null // background tabs pause animation frames; the app also refreshes
    await verify(page,'guest-'+lang+'-'+width,lang)
    await tap('detail:desk')
    await page.locator('dialog[open] form[data-form="reserve:desk"]').waitFor()
+   // Seller commission is a seller term: never shown to guests or buyers
+   assert.doesNotMatch(await page.locator('dialog[open]').innerText(),/5%|5٪|commission|عمولة/i,'guest sees seller commission')
    if(width===390&&shots)await page.screenshot({path:join(shots,'guest-'+lang+'-deal.png')})
    await context.close()
   }
@@ -89,6 +91,13 @@ let front=null // background tabs pause animation frames; the app also refreshes
     const {context,page,tap}=await signIn(id,width,'ar')
     await verify(page,id+'-ar-'+width,'ar')
     // Role-specific operations views: risk signals, admin analytics, merchant inventory; never shown to others
+    if(['buyer','creator'].includes(id)||id==='merchant'){
+     await tap('home');await tap('detail:desk')
+     const shown=/عمولة المنصة 5٪/.test(await page.locator('dialog[open]').innerText())
+     assert.equal(shown,id==='merchant',id+' commission visibility')
+     await page.keyboard.press('Escape');await page.locator('dialog[open]').waitFor({state:'hidden'})
+     await tap('account')
+    }
     const ops={risk:'مؤشرات احتيال',admin:'تحليلات الأعمال',merchant:'المخزون المتبقي'},body=await page.locator('main').innerText()
     for(const [r,h] of Object.entries(ops))assert.equal(body.includes(h),r===id,id+' sees '+r+' operations view')
     if(shots&&width===390&&ops[id])await page.screenshot({path:join(shots,'ops-'+id+'-ar.png'),fullPage:true})
