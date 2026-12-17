@@ -74,10 +74,11 @@ function details(d){
  }else if(d.order){
   body=panel(line(t('Demo receipt','إيصال تجريبي'),'UQ-'+d.order.id.slice(-8))+line(t('Status','الحالة'),stage(d))+line(t('Total','الإجمالي'),money(d.order.total))+line(t('Refunded','المسترد'),money(d.order.refunded)))+(d.refund?'':btn('account',t('Track or report','التتبع أو الإبلاغ'),'btn outline full'))
  }else if(d.lock.eligible&&Date.now()<d.lock.until){
-  body=panel(line(t('Item × 1','قطعة واحدة'),money(q.price-fee))+line(t('Coordination fee','رسوم التنسيق'),money(fee))+line(t('Shipping + simulated tax','الشحن والضريبة الافتراضية'),money(0))+line(t('Final demo total','الإجمالي التجريبي'),money(q.price)))+'<p>'+t('Offer expires ','العرض ينتهي ')+date(d.lock.until)+'</p><p>'+policy(d)+'</p>'+btn('pay:'+id+':'+q.price,t('Simulate payment · ','محاكاة دفع · ')+money(q.price),'btn primary full')
+  body=panel(line(t('Item × 1','قطعة واحدة'),money(q.price-fee))+line(t('Coordination fee','رسوم التنسيق'),money(fee))+line(t('Shipping + simulated tax','الشحن والضريبة الافتراضية'),money(0))+line(t('Final demo total','الإجمالي التجريبي'),money(q.price)))+'<p>'+t('Offer expires ','العرض ينتهي ')+date(d.lock.until)+'</p><p>'+policy(d)+'</p>'+evidence(d)+btn('pay:'+id+':'+q.price,t('Simulate payment · ','محاكاة دفع · ')+money(q.price),'btn primary full')
  }else body=panel(!d.lock.price?t('Minimum missed. No charge.','لم يكتمل العدد. لا توجد رسوم.'):!d.lock.eligible?t('No qualifying reservation for you. No charge.','ليس لديك حجز مؤهل. لا توجد رسوم.'):t('Offer expired. No charge.','انتهى العرض دون تحصيل.'))
  openBox(nameOf(d),top+'<p class="small">'+terms()+'</p>'+body+(!d.lock?'<p class="small">'+policy(d)+'</p>'+'':btn('studio',t('Workspace','مساحة العمل'),'btn outline full')))
 }
+const evidence=d=>d.terms?'<p class="small">'+t('Terms version ','نسخة الشروط ')+(d.evidence?.version||1)+' · <bdi dir="ltr">#'+d.terms.slice(0,10)+'</bdi> · '+t('Paying records your consent to these exact terms.','الدفع يسجّل موافقتك على نفس هذه الشروط.')+'</p>':''
 function success(d,prior){
  const q=groupState(d),drop=prior-q.price
  openBox(t('Reservation saved','تم تسجيل الحجز'),'<div class="panel good" role="status"><h3>'+nameOf(d)+'</h3><div class="big">'+money(q.price)+'</div>'+ (drop>0?'<b>'+t('Your reservation lowered the group estimate by ','حجزك خفّض السعر المتوقع لكل شخص بمقدار ')+money(drop)+'</b>':stage(d))+'<p>'+num(q.count)+t(' reserved · ',' حجز · ')+t('Your limit ','حدك الأقصى ')+money(d.cap)+'</p></div><p>'+(d.waiting?t('Waitlisted. This does not count toward a tier.','أنت على قائمة الانتظار ولا يضاف حجزك للعدد.'):q.eligible?t('You qualify at this estimate.','حجزك مؤهل بالسعر الحالي.'):t('Waiting for a qualifying tier.','في انتظار الوصول لشريحة تناسب حدك.'))+' '+t('No payment. You decide when the group closes.','لم تُحصّل رسوم. القرار ليك وقت إغلاق الحملة.')+'</p><p class="small">'+feeNote()+'</p>'+btn('share:'+d.id,icon('share')+t('Preview invitation','معاينة الدعوة'),'btn primary full')+btn('account',t('My reservations','حجوزاتي'),'btn full')+btn('undo:'+d.id,t('Undo reservation','تراجع عن الحجز'),'btn outline full'))
@@ -125,7 +126,7 @@ let pendingDeal=''
 function auth(signup=false){
  const name=signup?input('name',t('Display name','اسم العرض')):''
  return '<div class="auth"><h3>'+t(signup?'Create local account':'Sign in',signup?'إنشاء حساب محلي':'تسجيل الدخول')+'</h3><p>'+t('Use fictional data only. Test roles and random passwords are in ','استخدم بيانات تجريبية فقط. حسابات الأدوار وكلمات المرور العشوائية موجودة في ')+'<bdi>data/local-accounts.txt</bdi></p>'+
- form(signup?'signup':'login',name+input('email',t('Email','البريد الإلكتروني'),signup?'':'buyer@unloq.test','email')+input('password',t('Password · 12+ characters','كلمة المرور · 12 حرفًا على الأقل'),'','password','minlength="12"'),t(signup?'Create account':'Sign in',signup?'إنشاء حساب':'دخول'))+btn(signup?'login':'signup',t(signup?'Use existing account':'Register as buyer',signup?'لدي حساب':'إنشاء حساب مشتري'),'under pad')+'</div>'
+ form(signup?'signup':'login',name+input('email',t('Email','البريد الإلكتروني'),signup?'':'buyer@unloq.test','email')+input('password',t('Password · 12+ characters','كلمة المرور · 12 حرفًا على الأقل'),'','password','minlength="12"'),t(signup?'Create account':'Sign in',signup?'إنشاء حساب':'دخول'))+btn(signup?'login':'signup',t(signup?'Use existing account':'Register as buyer',signup?'لدي حساب':'إنشاء حساب مشتري'),'under pad')+(signup?'':' '+btn('forgot',t('Forgot password','نسيت كلمة المرور'),'under pad'))+'</div>'
 }
 function orderRow(o){
  const d=deal(o.deal),r=role()
@@ -151,11 +152,21 @@ function cases(){
  return group(t('Cases and returns','الشكاوى والمرتجعات'),db.cases.map(c=>box('#'+c.oid.slice(-8)+' · '+stateName(c.status),esc(c.body)+(c.resolution?' · '+esc(c.resolution):''),role()==='risk'&&c.status==='open'?btn('resolve:'+c.id,t('Review','مراجعة')):'')))
 }
 function alerts(){return group(t('Notifications','الإشعارات'),db.notes.map(n=>box(nameOf(n),date(n.ts))))}
+// Account controls shared by every signed-in role
+function selfService(){
+ const u=db.user
+ return group(t('Account and privacy','الحساب والخصوصية'),[
+  box(t('Email','البريد'),'<bdi>'+esc(u.email)+'</bdi> · '+(u.verified?t('Confirmed','مؤكد'):'<b class="warn">'+t('Not confirmed','غير مؤكد')+'</b>'),u.verified?'':btn('verifyEmail',t('Confirm','تأكيد'))),
+  ...(u.mfa?[box(t('Two-step sign-in','التحقق بخطوتين'),!u.mfa.enrolled?t('Required for staff actions','مطلوب لإجراءات فريق العمل'):u.mfa.until>Date.now()?t('Verified until ','مؤكد حتى ')+date(u.mfa.until):t('On · confirm before staff actions','مفعّل · أكّد قبل إجراءات فريق العمل'),btn(u.mfa.enrolled?'elevate':'mfaSetup',u.mfa.enrolled?t('Verify now','تأكيد الآن'):t('Set up','إعداد'),'btn outline'))]:[]),
+  box(t('Email copies of notices','نسخة بريد من الإشعارات'),(u.prefs?.email?t('On','مفعّل'):t('Off','متوقف'))+' · '+t('Local outbox only','صندوق محلي فقط'),btn('prefs',u.prefs?.email?t('Turn off','إيقاف'):t('Turn on','تشغيل'),'btn outline')),
+  box(t('Your data','بياناتك'),t('Download a copy or ask for deletion','تنزيل نسخة أو طلب حذف'),btn('export',t('Download','تنزيل'),'btn outline')+(['buyer','creator'].includes(u.role)?btn('erase',t('Delete account','حذف الحساب'),'under warn'):''))
+ ])+group(t('Local mailbox · nothing is sent','صندوق الرسائل المحلي · مفيش إرسال'),(db.mailbox||[]).map(x=>box(esc(x.subject),date(x.ts)+(x.kind==='verify'&&!u.verified?' · '+t('Contains your confirmation code','فيه كود التأكيد'):''),x.kind==='verify'&&!u.verified?btn('verifyEmail',t('Use code','استخدم الكود'),'btn outline'):'')))
+}
 function account(){
  if(!db.user)return section('UNLOQ',auth())
  if(role()!=='buyer')return studio()
  const reservations=db.deals.filter(d=>d.cap&&!d.order).map(d=>box(nameOf(d),stage(d)+' · '+t('Max ','الحد ')+money(d.cap),btn('detail:'+d.id,t('Open','عرض'))))
- return section(workspaceTitle(),'<p class="pad">'+esc(db.user.email)+' · Virginia · USD</p><div class="row pad">'+btn('explore',t('Explore','العروض'))+btn('saved',t('Saved','المحفوظات'),'btn outline')+btn('new',t('Request a product','اطلب منتجًا'),'btn outline')+(db.merchant?stateName(db.merchant.status):btn('apply',t('Apply as merchant','طلب حساب مورد'),'under'))+'</div>'+group(t('Reservations and offers','الحجوزات والعروض'),reservations)+group(t('Orders','الطلبات المدفوعة'),db.orders.map(orderRow))+cases()+alerts())
+ return section(workspaceTitle(),(db.user.verified?'':'<div class="panel warnbox" role="status">'+t('Confirm your email to reserve, pay or request products.','أكّد بريدك علشان تقدر تحجز أو تدفع أو تطلب منتجات.')+' '+btn('verifyEmail',t('Confirm email','تأكيد البريد'),'under')+'</div>')+'<p class="pad">'+esc(db.user.email)+' · Virginia · USD</p><div class="row pad">'+btn('explore',t('Explore','العروض'))+btn('saved',t('Saved','المحفوظات'),'btn outline')+btn('new',t('Request a product','اطلب منتجًا'),'btn outline')+(db.merchant?stateName(db.merchant.status):btn('apply',t('Apply as merchant','طلب حساب مورد'),'under'))+'</div>'+group(t('Reservations and offers','الحجوزات والعروض'),reservations)+group(t('Orders','الطلبات المدفوعة'),db.orders.map(orderRow))+cases()+alerts()+selfService())
 }
 function stats(items){
  return '<div class="panel spread">'+items.map(([a,b])=>'<div><span class="meta">'+a+'</span><h3>'+b+'</h3></div>').join('')+'</div>'
@@ -188,11 +199,12 @@ function studio(){
  if(r==='risk'){
   body+=group(t('Merchant checks · simulated','مراجعة الموردين التجريبية'),db.pending.map(x=>box(esc(x.company),esc(x.reference),btn('verify:'+x.uid+':yes',t('Approve','اعتماد'))+btn('verify:'+x.uid+':no',t('Reject','رفض'),'btn outline'))))+cases()+
    group(t('Seller activity · last 365 days','نشاط الموردين خلال 365 يومًا'),db.flags.map(x=>box(esc(x.merchant),x.sales+' · '+money(x.gross)+' · '+t('Refunds ','استردادات ')+money(x.refunds))))+
-   group(t('Reconciliation exceptions · history','سجل فروق المطابقة'),db.exceptions.map(x=>box('#'+x.oid.slice(-8),money(x.expected)+' / '+money(x.reported))))
+   group(t('Reconciliation exceptions · history','سجل فروق المطابقة'),db.exceptions.map(x=>box('#'+x.oid.slice(-8),money(x.expected)+' / '+money(x.reported))))+
+   group(t('Account deletion requests','طلبات حذف الحسابات'),(db.privacy||[]).map(x=>box('#'+x.id.slice(-8)+' · '+date(x.ts),t('Orders and ledger stay. Open orders or cases block deletion.','الطلبات والقيود بتفضل. الطلبات أو الشكاوى المفتوحة بتمنع الحذف.'),btn('privacy:'+x.id+':yes',t('Delete','حذف'))+btn('privacy:'+x.id+':no',t('Decline','رفض'),'btn outline'))))
  }
  if(db.ledger)body+=group(t('Latest entries · USD','آخر القيود بالدولار'),db.ledger.slice(0,20).map(x=>box('#'+x.oid.slice(-8)+' · '+date(x.ts),money(x.customer)+' = '+money(x.merchant)+' + '+money(x.platform))))
  if(db.audit)body+=group(t('Audit log','سجل الإجراءات'),db.audit.map(x=>box(esc(x.action),date(x.ts)+' · '+esc(x.ref||'').slice(-8))))
- return section(workspaceTitle(),body+alerts())
+ return section(workspaceTitle(),body+alerts()+selfService())
 }
 function bid(r){
  const prev=r.bids[0]
@@ -216,19 +228,38 @@ const messages={
  MISMATCH:['Match the latest total first.','طابق آخر إجمالي أولًا.'],
  OFFER:['Price or eligibility changed. Refresh.','راجع السعر أو أهلية الحجز.'],
  LIMIT:['Try again in a minute.','أعد المحاولة بعد دقيقة.'],
- INVALID:['Check your inputs and tier order.','راجع البيانات وترتيب الشرائح.']
+ INVALID:['Check your inputs and tier order.','راجع البيانات وترتيب الشرائح.'],
+ VERIFY:['Confirm your email first. Open the local mailbox in Account.','أكّد بريدك الأول. افتح صندوق الرسائل المحلي من حسابي.'],
+ TOKEN:['Code invalid, used or expired. Request a new one.','الكود غلط أو اتستخدم أو انتهى. اطلب كود جديد.'],
+ MFA_CODE:['Password or authenticator code is wrong.','كلمة المرور أو كود التطبيق غلط.'],
+ TERMS:['Terms changed. Review the offer again.','الشروط اتغيرت. راجع العرض تاني.'],
+ CONFLICT:['You cannot review your own request.','مينفعش تراجع طلبك بنفسك.']
 }
 async function api(action='state',payload={}){
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Unloq':'local'},body:JSON.stringify({...payload,action,as:db?.user?.email})})
  const data=await response.json()
- if(!response.ok)throw Error(data.error)
+ if(!response.ok){
+  if(['REAUTH','MFA_SETUP'].includes(data.error))pending={action,payload}
+  throw Error(data.error)
+ }
  const old=db
  db=data
  if(old?.user?.email===db.user?.email)db.calc=old?.calc
  return data.result
 }
+let pending=null
+function elevateBox(){
+ const m=db.user.mfa
+ if(!m?.enrolled)return openBox(t('Set up two-step sign-in','إعداد التحقق بخطوتين'),'<p>'+t('Staff actions need an authenticator app. Generate a secret, add it to your app, then enter the 6-digit code.','إجراءات فريق العمل محتاجة تطبيق مصادقة. اعمل مفتاح، ضيفه في التطبيق، وبعدين اكتب الكود المكوّن من 6 أرقام.')+'</p>'+btn('mfaSetup',t('Generate secret','إنشاء المفتاح'),'btn primary full'))
+ openBox(t('Confirm it is you','تأكيد الهوية'),'<p>'+t('Staff actions need your password and a current authenticator code. Valid for 15 minutes.','إجراءات فريق العمل محتاجة كلمة المرور وكود التطبيق الحالي. التأكيد صالح 15 دقيقة.')+'</p>'+form('elevate',input('password',t('Password','كلمة المرور'),'','password','minlength="12" autocomplete="current-password"')+input('code',t('6-digit code','الكود من 6 أرقام'),'','text','inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" dir="ltr"'),t('Verify','تأكيد')))
+}
+function verifyBox(){
+ openBox(t('Confirm your email','تأكيد البريد'),'<p>'+t('This local sandbox sends nothing. Your code is in the local mailbox below.','التجربة المحلية مش بتبعت رسايل. الكود موجود في صندوق الرسائل المحلي تحت.')+'</p>'+form('confirm',input('token',t('Code from the local mailbox','الكود من صندوق الرسائل'),(db.mailbox||[]).find(x=>x.kind==='verify')?.body.match(/[0-9a-f]{48}/)?.[0]||'','text','dir="ltr" pattern="[0-9a-f]{48}"'),t('Confirm email','تأكيد البريد'))+btn('resend',t('Send a new code','إرسال كود جديد'),'under pad'))
+}
 function error(e){
- if(e.message==='AUTH')return openBox('UNLOQ',auth())
+ if(e.message==='AUTH'){saveDraft();return openBox('UNLOQ',auth())}
+ if(['REAUTH','MFA_SETUP'].includes(e.message))return elevateBox()
+ if(e.message==='VERIFY')return verifyBox()
  const msg=messages[e.message]?t(...messages[e.message]):t('Check the server or refresh. ','راجع التشغيل أو حدّث الصفحة. ')+e.message
  if(!modal.open)return notice(msg)
  let p=modal.querySelector('.feedback')
@@ -276,6 +307,16 @@ async function click(e){
  case 'copy':try{await navigator.clipboard.writeText($('#copy').value);b.textContent=t('Copied','تم النسخ')}catch{$('#copy').select();b.textContent=t('Select and copy text','حدّد النص وانسخه')}return
  case 'privacy':return openBox('UNLOQ',t('Local simulation. Fictional products, seeded reservations and offline settlement. Requests are visible to other test users. Do not enter personal or payment data.','تجربة محلية بمنتجات وحجوزات افتراضية. طلبات المنتجات تظهر للمستخدمين التجريبيين الآخرين. لا تستخدم بيانات شخصية أو مالية.'))
  case 'login':case 'signup':return openBox('UNLOQ',auth(a==='signup'))
+ case 'forgot':return openBox(t('Forgot password','نسيت كلمة المرور'),form('recover',input('email',t('Email','البريد الإلكتروني'),'','email'),t('Get a reset code','اطلب كود'))+'<p class="small">'+t('The answer is the same whether or not the account exists.','الرد واحد سواء الحساب موجود أو لأ.')+'</p>')
+ case 'verifyEmail':return verifyBox()
+ case 'resend':await api('resend');return verifyBox()
+ case 'elevate':return elevateBox()
+ case 'mfaSetup':{const out=await api('mfaSetup');return openBox(t('Add to your authenticator','أضف المفتاح للتطبيق'),'<p>'+t('Shown once. Add this key as a time-based (TOTP) account, then enter the code.','بيظهر مرة واحدة بس. ضيف المفتاح كحساب TOTP في التطبيق وبعدين اكتب الكود.')+'</p><textarea readonly dir="ltr" rows="3">'+esc(out.secret)+'</textarea>'+form('mfaConfirm',input('code',t('6-digit code','الكود من 6 أرقام'),'','text','inputmode="numeric" pattern="[0-9]{6}" dir="ltr"'),t('Turn on','تفعيل')))}
+ case 'prefs':return refresh('prefs',{email:!db.user.prefs.email})
+ case 'export':{const out=await api('export');const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([JSON.stringify(out.export,null,2)],{type:'application/json'}));a2.download='UNLOQ-my-data.json';a2.click();setTimeout(()=>URL.revokeObjectURL(a2.href),1500);return notice(t('Your data file is ready.','ملف بياناتك جاهز.'))}
+ case 'erase':return confirmBox(t('Ask to delete your account? Risk reviews it. Order and payment records stay for accounting.','تطلب حذف حسابك؟ فريق المخاطر بيراجع الطلب. سجلات الطلبات والمدفوعات بتفضل للمحاسبة.'),'eraseYes')
+ case 'eraseYes':await refresh('erase',{});return notice(t('Deletion request sent for review.','اتبعت طلب الحذف للمراجعة.'))
+ case 'privacy':return refresh('privacy',{id,accept:z==='yes'})
  case 'logout':await api(a);pendingDeal='';sessionStorage.clear();return go('home')
  case 'refresh':return refresh('state')
  case 'watch':await api(a,{id,on:!d.saved});render();if(modal.open)details(deal(id));return
@@ -293,7 +334,7 @@ async function click(e){
  case 'verify':return refresh(a,{id,accept:z==='yes'})
  case 'close':return confirmBox(t('End this test campaign now? This cannot be undone.','إنهاء الحملة التجريبية الآن؟ لا يمكن التراجع.'),'lock:'+id)
  case 'lock':return refresh('close',{id})
- case 'pay':await refresh('pay',{id,total:Number(z),currency:'USD',confirm:true});return details(deal(id))
+ case 'pay':await refresh('pay',{id,total:Number(z),currency:'USD',confirm:true,terms:d.terms});return details(deal(id))
  case 'case':return openBox(t('Order support','دعم الطلبات'),form(a+':'+id,'<label>'+t('Type','النوع')+'<select name="kind"><option value="return">'+t('Return','إرجاع')+'</option><option value="dispute">'+t('Dispute','نزاع')+'</option><option value="report">'+t('Report','بلاغ')+'</option></select></label>'+input('reason',t('Description','الوصف')),t('Submit','إرسال')))
  case 'resolve':{
   const c=db.cases.find(c=>c.id===id),o=db.orders.find(o=>o.id===c.oid)
@@ -319,11 +360,23 @@ async function click(e){
 }
 async function submit(f){
  const [a,id,z]=f.dataset.form.split(':'),v=Object.fromEntries(new FormData(f)),cents=x=>Math.round(Number(x)*100)
+ if(!['login','signup','elevate','reset','recover'].includes(a))lastForm={form:f.dataset.form,values:Object.fromEntries(Object.entries(v).filter(([k])=>k!=='password'))}
  if(a==='search'){go('home');query=v.term.trim();render();$('#deals').scrollIntoView();return}
  if(a==='signup'||a==='login'){
   await api(a,v);go('account')
   if(pendingDeal&&role()==='buyer')details(deal(pendingDeal))
-  pendingDeal='';return
+  pendingDeal='';restoreDraft();return
+ }
+ if(a==='elevate'){
+  await api(a,v);modal.close()
+  if(pending){const p=pending;pending=null;await api(p.action,p.payload);render();notice(t('Verified. Action completed.','تم التأكيد وتنفيذ الإجراء.'))}
+  else{render();notice(t('Verified for 15 minutes.','تم التأكيد لمدة 15 دقيقة.'))}
+  return
+ }
+ if(a==='mfaConfirm'){await api(a,v);modal.close();render();notice(t('Two-step sign-in is on.','تم تفعيل التحقق بخطوتين.'));if(pending){const p=pending;pending=null;await api(p.action,p.payload);render()}return}
+ if(a==='confirm'){await api(a,v);modal.close();render();notice(t('Email confirmed.','تم تأكيد البريد.'));return}
+ if(a==='recover'){await api(a,v);return openBox(t('Reset password','تغيير كلمة المرور'),'<p>'+t('If the account exists, a single-use code (valid 1 hour) was written to the local outbox log on the computer running UNLOQ. Nothing was sent.','لو الحساب موجود، اتكتب كود صالح لمرة واحدة لمدة ساعة في سجل الرسائل المحلي على الجهاز اللي شغال عليه UNLOQ. مفيش رسايل اتبعتت.')+'</p>'+form('reset',input('token',t('Code','الكود'),'','text','dir="ltr" pattern="[0-9a-f]{48}"')+input('password',t('New password · 12+ characters','كلمة مرور جديدة · 12 حرف على الأقل'),'','password','minlength="12" autocomplete="new-password"'),t('Change password','تغيير كلمة المرور')))}
+ if(a==='reset'){await api(a,v);openBox('UNLOQ',auth());notice(t('Password changed. All sessions were signed out.','اتغيرت كلمة المرور واتقفلت كل الجلسات.'));return
  }
  if(a==='reserve'){
   if(!db.user){pendingDeal=id;return openBox('UNLOQ',auth())}
@@ -347,7 +400,22 @@ async function submit(f){
  if(a==='resolve')v.amount=cents(v.amount)
  if(a==='reconcile')v.reported=cents(v.reported)
  await refresh(a,{...v,id})
+ lastForm=null
  if(a==='reconcile')notice(db.orders.find(o=>o.id===id).matched?t('Matched','متطابق'):t('Mismatch flagged','تم تسجيل فرق'))
+}
+// Keep what the person typed if the session expired mid-form
+let lastForm=null
+function saveDraft(){if(lastForm)sessionStorage.draft=JSON.stringify(lastForm)}
+function restoreDraft(){
+ const d=sessionStorage.draft&&JSON.parse(sessionStorage.draft);delete sessionStorage.draft
+ if(!d)return
+ const [a,id]=d.form.split(':')
+ if(a==='request')newRequest(db.requests.find(r=>r.id===id))
+ else if(a==='reserve'&&deal(id))details(deal(id))
+ else return
+ const f=$('dialog form');if(!f)return
+ for(const [k,v] of Object.entries(d.values))if(f.elements[k])f.elements[k].value=v
+ notice(t('Your draft was restored.','رجّعنا اللي كنت كاتبه.'))
 }
 let busy=false
 async function task(fn){

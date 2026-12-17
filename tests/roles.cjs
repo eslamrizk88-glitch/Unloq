@@ -11,7 +11,7 @@ if(shots)mkdirSync(shots,{recursive:true})
 ;const errors=[]
 let front=null // background tabs pause animation frames; the app also refreshes on visibilitychange
 ;(async()=>{
- const {url,credentials,close}=await (await import('./helpers.js')).instance()
+ const helpers=await import('./helpers.js'),{url,credentials,close}=await helpers.instance()
  let browser
  try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
@@ -21,15 +21,16 @@ let front=null // background tabs pause animation frames; the app also refreshes
    const page=await context.newPage()
    page.setDefaultTimeout(6000)
    page.on('pageerror',e=>errors.push(width+' '+e.message))
-   page.on('console',m=>{if(m.type()==='error')errors.push(width+' console '+m.text())})
+   // 403 (staff step-up or unverified email) and 401 (expired session) are expected challenges here; pageerrors still fail
+   page.on('console',m=>{if(m.type()==='error'&&!/status of (403|401)/.test(m.text()))errors.push(width+' console '+m.text())})
    await page.goto(url)
    await page.locator('h1').waitFor()
    const tap=async act=>{
     if(front!==page){front=page;await page.bringToFront();await page.waitForTimeout(400)}
     const l=page.locator('[data-act="'+act+'"]:visible').first()
     await l.scrollIntoViewIfNeeded()
-    if(act!=='refresh')return l.tap()
-    // Refresh re-renders the whole view; wait for it so the next tap targets the new DOM
+    if(!/^(refresh|home|account|requests|saved|studio|detail:)/.test(act))return l.tap()
+    // These refetch state and re-render; wait for it so the next tap targets the new DOM
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api')),l.tap()])
     await page.waitForTimeout(150)
    }
@@ -46,6 +47,14 @@ let front=null // background tabs pause animation frames; the app also refreshes
    assert.equal(small,0,label+' small touch targets')
    if(shots)await page.screenshot({path:join(shots,label+'.png')})
   }
+  async function elevateForm(page,id){
+   await page.locator('dialog[open] form[data-form=elevate]').waitFor()
+   if(shots)await page.screenshot({path:join(shots,'staff-reauth-'+id+'.png')})
+   await page.fill('dialog input[name=password]',credentials[id].password)
+   await page.fill('dialog input[name=code]',helpers.code(credentials[id].mfa))
+   await page.locator('dialog form[data-form=elevate] button').tap()
+  }
+  async function elevate(s,id){await s.tap('elevate');await elevateForm(s.page,id);await s.page.locator('dialog').waitFor({state:'hidden'})}
   async function signIn(id,width,lang){
    const s=await open(width,lang)
    await s.tap('account')
@@ -82,8 +91,11 @@ let front=null // background tabs pause animation frames; the app also refreshes
   await buyer.page.locator('dialog[open]').getByText('$5.00',{exact:true}).waitFor()
   if(shots)await buyer.page.screenshot({path:join(shots,'flow-1-reserved-ar.png')})
   await buyer.tap('x')
+  // Privileged action without fresh re-authentication: the app asks, then retries the action
   await admin.tap('close:desk');await admin.tap('lock:desk')
+  await elevateForm(admin.page,'admin')
   await admin.page.locator('dialog').waitFor({state:'hidden'})
+  await admin.page.getByText(/Closed|مغلق/).first().waitFor()
   await buyer.page.reload();await buyer.tap('detail:desk')
   if(shots)await buyer.page.screenshot({path:join(shots,'flow-2-offer-ar.png')})
   await buyer.tap('pay:desk:12099')
@@ -96,7 +108,7 @@ let front=null // background tabs pause animation frames; the app also refreshes
   await merchant.page.locator('dialog form button').tap();await merchant.page.locator('dialog').waitFor({state:'hidden'})
   await buyer.tap('account');await buyer.tap('deliver:'+oid)
   await buyer.page.locator('[data-act="case:'+oid+'"]:visible').waitFor()
-  const finance=await signIn('finance',360,'ar')
+  const finance=await signIn('finance',360,'ar');await elevate(finance,'finance')
   await finance.tap('reconcile:'+oid);await finance.page.fill('dialog input[name=reported]','120.99')
   await finance.page.locator('dialog form button').tap();await finance.page.locator('dialog').waitFor({state:'hidden'})
   await finance.tap('settle:'+oid);await finance.tap('record:'+oid+':settle')
@@ -108,7 +120,7 @@ let front=null // background tabs pause animation frames; the app also refreshes
   await buyer.tap('case:'+oid)
   await buyer.page.fill('dialog input[name=reason]','Synthetic return test')
   await buyer.page.locator('dialog form button').tap();await buyer.page.locator('dialog').waitFor({state:'hidden'})
-  const risk=await signIn('risk',390,'en')
+  const risk=await signIn('risk',390,'en');await elevate(risk,'risk')
   const review=await risk.page.locator('[data-act^="resolve:"]:visible').first().getAttribute('data-act')
   await risk.tap(review)
   await risk.page.fill('dialog input[name=reason]','Synthetic approval');await risk.page.fill('dialog input[name=amount]','120.99')
@@ -120,10 +132,42 @@ let front=null // background tabs pause animation frames; the app also refreshes
   await admin.tap('refresh')
   await admin.page.getByText(/Seller owes \$114\.00/).first().waitFor()
   if(shots)await admin.page.screenshot({path:join(shots,'flow-5-admin-debt-en.png')})
+  // 4. New buyer: signup, blocked until email confirmed via local mailbox, then reserves (English, 390px)
+  const fresh=await open(390,'en')
+  await fresh.tap('account');await fresh.tap('signup')
+  await fresh.page.fill('dialog input[name=name]','Synthetic Tester')
+  await fresh.page.fill('dialog input[name=email]','synthetic-'+Date.now()+'@unloq.test')
+  await fresh.page.fill('dialog input[name=password]','synthetic-password-123')
+  await fresh.page.locator('dialog form[data-form=signup] button').tap()
+  await fresh.page.locator('.warnbox').waitFor()
+  if(shots)await fresh.page.screenshot({path:join(shots,'verify-1-banner-en.png')})
+  await fresh.tap('home');await fresh.tap('detail:speaker')
+  await fresh.page.locator('form[data-form="reserve:speaker"] button').tap()
+  await fresh.page.locator('dialog[open] form[data-form=confirm]').waitFor() // VERIFY opens the confirmation box
+  if(shots)await fresh.page.screenshot({path:join(shots,'verify-2-code-en.png')})
+  await fresh.page.locator('dialog form[data-form=confirm] button').tap()
+  await fresh.page.getByText('Email confirmed.').waitFor()
+  await fresh.tap('detail:speaker');await fresh.page.locator('form[data-form="reserve:speaker"] button').tap()
+  await fresh.page.locator('dialog[open]').getByText(/Reservation saved/).waitFor()
+  await fresh.tap('x')
+  // 5. Session expires while writing a request: the draft survives sign-in
+  await fresh.tap('requests');await fresh.tap('new')
+  await fresh.page.fill('dialog input[name=title]','Draft survives expiry')
+  await fresh.page.fill('dialog input[name=spec]','USB-C')
+  await fresh.page.fill('dialog input[name=target]','50')
+  await fresh.context.clearCookies()
+  await fresh.page.locator('dialog form[data-form^=request] button').tap()
+  const email=await fresh.page.evaluate(()=>db.user.email)
+  await fresh.page.locator('dialog form[data-form=login]').waitFor()
+  await fresh.page.fill('dialog input[name=email]',email);await fresh.page.fill('dialog input[name=password]','synthetic-password-123')
+  await fresh.page.locator('dialog form[data-form=login] button').tap()
+  await fresh.page.getByText('Your draft was restored.').waitFor()
+  assert.equal(await fresh.page.inputValue('dialog input[name=title]'),'Draft survives expiry')
+  assert.equal(await fresh.page.inputValue('dialog input[name=spec]'),'USB-C')
   // Keyboard: Tab reaches a control and Enter activates it
   await buyer.page.keyboard.press('Tab')
   assert.ok(await buyer.page.evaluate(()=>document.activeElement&&document.activeElement!==document.body))
   assert.deepEqual(errors,[])
-  console.log('PASS mobile role matrix: guest + 6 roles x AR/EN x 360/390/768, full tap flow through refund and seller debt')
+  console.log('PASS mobile role matrix: guest + 6 roles x AR/EN x 360/390/768, full tap flow through refund and seller debt, staff step-up, email confirmation, draft recovery')
  }finally{await browser?.close();await close()}
 })().catch(e=>{console.error(e);console.error(errors);process.exitCode=1})

@@ -3,7 +3,8 @@ import {createServer} from 'node:http'
 import {readFileSync,existsSync,statSync} from 'node:fs'
 import {join,extname} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {connect,uid,digest,hash,matches,token} from './src/store.js'
+import {connect,digest,STAFF} from './src/store.js'
+import {identity} from './src/identity.js'
 import {market} from './src/market.js'
 import {check,Fault,string} from './src/rules.js'
 
@@ -11,30 +12,9 @@ const base=fileURLToPath(new URL('.',import.meta.url))
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.mp4':'video/mp4','.ttf':'font/ttf','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.txt':'text/plain'}
 export function createApp(dir=join(base,'data')){
   if((process.env.UNLOQ_MODE||'local')!=='local'||process.env.NODE_ENV==='production')throw Error('Only local sandbox is implemented')
-  const store=connect(dir),{one,run}=store,m=market(store)
+  const store=connect(dir),{one}=store,m=market(store,undefined,(...x)=>id.mail(...x))
   const attempts=new Map()
-  function auth(a,p,res,session){
-    if(a==='logout'){
-      run('DELETE FROM sessions WHERE digest=?',session)
-      res.setHeader('Set-Cookie','uq=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
-      return null
-    }
-    const email=string(p.email,150).toLowerCase(),pass=string(p.password,180)
-    check(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)&&pass.length>=12,'LOGIN')
-    let user=one('SELECT * FROM users WHERE email=?',email)
-    if(a==='signup'){
-      check(!user,'EXISTS')
-      const id=uid()
-      run("INSERT INTO users VALUES(?,?,?,'buyer',?,0,?)",id,email,hash(pass),string(p.name,60),Date.now())
-      user=one('SELECT * FROM users WHERE id=?',id)
-    }else check(user&&!user.blocked&&matches(pass,user.pass),'LOGIN',401)
-    run('DELETE FROM sessions WHERE digest=?',session)
-    const raw=token()
-    run('INSERT INTO sessions VALUES(?,?,?)',digest(raw),user.id,Date.now()+8*3600000)
-    res.setHeader('Set-Cookie','uq='+raw+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800')
-    m.log(user.id,a,null)
-    return user
-  }
+  const id=identity(store,dir)
   const server=createServer(async(req,res)=>{
     const json=(code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body))}
     res.setHeader('X-Content-Type-Options','nosniff')
@@ -55,21 +35,42 @@ export function createApp(dir=join(base,'data')){
         const a=string(p.action,40),session=digest(req.headers.cookie?.match(/(?:^|; *)uq=([0-9a-f]{48})(?:;|$)/)?.[1]||'')
         m.tick()
         let u=one('SELECT u.* FROM users u JOIN sessions s ON s.uid=u.id WHERE s.digest=? AND s.expires>? AND u.blocked=0',session,Date.now()),result
-        if(['login','signup','logout'].includes(a)){
+        if(['login','signup','logout','recover','reset','confirm'].includes(a)){
           const slot=Math.floor(Date.now()/60000)
           if(!attempts.has(slot))attempts.clear()
           attempts.set(slot,(attempts.get(slot)||0)+1)
           check(attempts.get(slot)<=60,'LIMIT',429)
-          u=auth(a,p,res,session)
+          const out=store.transaction(()=>id.anonymous(a,p,res,session,u))
+          u=out.user;result=out.result
+          if(u&&['login','signup'].includes(a))m.log(u.id,a,null)
         }else if(a!=='state'){
           check(u,'AUTH',401)
           check(p.as===u.email,'SESSION',409)
-          if(a==='summary'){
-            check(['finance','admin'].includes(u.role),'FORBIDDEN',403)
-            result={text:await summarize(m.snapshot(u),p.lang)}
-          }else result=m.act(u,a,p)
+          if(a==='elevate'){
+            const slot='e'+Math.floor(Date.now()/60000)+u.id
+            attempts.set(slot,(attempts.get(slot)||0)+1)
+            check(attempts.get(slot)<=5,'LIMIT',429)
+          }
+          result=store.transaction(()=>id.signedIn(u,a,p,session))
+          if(result)m.log(u.id,a,null)
+          else{
+            id.guard(u,a,session)
+            if(a==='summary'){
+              check(['finance','admin'].includes(u.role),'FORBIDDEN',403)
+              result={text:await summarize(m.snapshot(u),p.lang)}
+            }else result=m.act(u,a,p)
+          }
+          u=one('SELECT * FROM users WHERE id=? AND blocked=0',u.id)
         }
-        return json(200,{...m.snapshot(u),model:!!process.env.UNLOQ_LOCAL_MODEL,result})
+        const view=m.snapshot(u)
+        if(u){
+          const s=one('SELECT elevated FROM sessions WHERE uid=? AND digest=?',u.id,session)
+          view.user.verified=!!u.verified
+          view.user.prefs=JSON.parse(u.prefs)
+          if(STAFF.includes(u.role))view.user.mfa={enrolled:!!u.mfa,until:Math.max(0,s?.elevated||0)}
+          view.mailbox=id.mailbox(u)
+        }
+        return json(200,{...view,model:!!process.env.UNLOQ_LOCAL_MODEL,result})
       }
       check(req.method==='GET'||req.method==='HEAD','METHOD',405)
       const file=url.pathname==='/'?'index.html':url.pathname.slice(1)

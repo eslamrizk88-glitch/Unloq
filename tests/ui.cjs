@@ -2,7 +2,7 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 ;(async()=>{
- const {url,credentials,close}=await (await import('./helpers.js')).instance()
+ const helpers=await import('./helpers.js'),{url,credentials,close}=await helpers.instance()
  let browser
  try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
@@ -32,6 +32,9 @@ const assert=require('node:assert/strict')
   await click('x')
   const admin=await screen('admin',1366)
   await admin.click('close:desk');await admin.click('lock:desk')
+  await admin.page.fill('dialog input[name=password]',credentials.admin.password)
+  await admin.page.fill('dialog input[name=code]',helpers.code(credentials.admin.mfa))
+  await admin.page.locator('dialog form[data-form=elevate] button').click()
   await admin.page.locator('dialog').waitFor({state:'hidden'})
   await page.reload();await click('detail:desk');await click('pay:desk:12099')
   await page.locator('dialog [data-act=account]').waitFor()

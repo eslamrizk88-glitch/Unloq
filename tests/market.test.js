@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {instance} from './helpers.js'
+import {instance,code} from './helpers.js'
 import {allocation,calculate,offer,DAY} from '../src/rules.js'
 import {market} from '../src/market.js'
 import {connect} from '../src/store.js'
@@ -39,7 +39,7 @@ test('expiration, last unit, waitlist promotion and immutable snapshots',t=>{
  const dir=mkdtempSync(join(tmpdir(),'unloq-clock-')),store=connect(dir)
  t.after(()=>{store.db.close();rmSync(dir,{recursive:true,force:true})})
  let time=Date.now()
- const m=market(store,()=>time),buyer={id:'buyer',role:'buyer'},other={id:'buyer2',role:'buyer'}
+ const m=market(store,()=>time),buyer={id:'buyer',role:'buyer',verified:1},other={id:'buyer2',role:'buyer',verified:1}
  const terms={id:'only',n:0,levels:[[1,1099]],stock:1,watch:0}
  store.run("INSERT INTO deals(id,terms,merchant,deadline) VALUES('only',?,'merchant',?)",JSON.stringify(terms),time+10)
  assert.throws(()=>store.run("UPDATE deals SET terms='{}' WHERE id='desk'"))
@@ -52,7 +52,7 @@ test('expiration, last unit, waitlist promotion and immutable snapshots',t=>{
  assert.equal(m.snapshot(other).deals.at(-1).lock.price,1099)
  assert.throws(()=>m.act(buyer,'reserve',p))
  time+=DAY;m.tick()
- assert.throws(()=>m.act(other,'pay',{...p,currency:'USD',total:1099,confirm:true}),/EXPIRED/)
+ assert.throws(()=>m.act(other,'pay',{...p,currency:'USD',total:1099,confirm:true,terms:m.snapshot(other).deals.at(-1).terms}),/EXPIRED/)
  assert.equal(m.snapshot(other).orders.length,0)
  time+=DAY;m.tick()
  assert.equal(m.snapshot(other).deals[2].lock.price,null)
@@ -79,7 +79,10 @@ test('HTTP scenarios on a disposable market',async t=>{
   assert.ok(state.requests.every(r=>!r.target&&!r.bids.length))
  })
  await t.test('eight separate identities and permissions',async()=>{
-  for(const [id,c] of Object.entries(credentials))await call(id,'login',c)
+  for(const [id,c] of Object.entries(credentials)){
+   await call(id,'login',c)
+   if(c.mfa)await call(id,'elevate',{password:c.password,code:code(c.mfa)})
+  }
   await buy('close',desk,403);await buy('state')
   await buy('pause',desk,403)
   await buy('reserve',{...reservation,region:'NY'},400)
@@ -89,6 +92,10 @@ test('HTTP scenarios on a disposable market',async t=>{
  await t.test('signup is buyer-only, simulated merchant review is restricted',async()=>{
   const c=credentials.extra={email:'sample@unloq.test',password:'test-password-only',name:'Test'}
   assert.equal((await call('extra','signup',{...c,role:'admin'})).user.role,'buyer')
+  await call('extra','apply',{company:'Mock',reference:'mock-1'},403)
+  const token=(await call('extra','state')).mailbox[0].body.match(/[0-9a-f]{48}/)[0]
+  await call('extra','confirm',{token})
+  await call('extra','confirm',{token},400) // single use
   await call('extra','apply',{company:'Mock',reference:'mock-1'})
   const pending=(await call('risk','state')).pending[0]
   await call('risk','verify',{id:pending.uid,accept:true})
@@ -125,7 +132,8 @@ test('HTTP scenarios on a disposable market',async t=>{
   await admin('pause',{...desk,on:false})
   await buy('reserve',{...reservation,referral:code})
   await admin('close',desk)
-  const p={...desk,total:12099,currency:'USD',confirm:true}
+  const p={...desk,total:12099,currency:'USD',confirm:true,terms:(await buy('state')).deals[0].terms}
+  await buy('pay',{...p,terms:'0'.repeat(64)},400)
   await buy('pay',{...p,total:100},400);await call('buyer2','pay',p,400)
   const [a,b]=await Promise.all([buy('pay',p),buy('pay',p)])
   oid=a.result.id;assert.equal(oid,b.result.id)

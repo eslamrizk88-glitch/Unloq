@@ -4,10 +4,13 @@ PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS users (
  id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,pass TEXT NOT NULL,role TEXT NOT NULL
  CHECK(role IN('buyer','merchant','creator','admin','finance','risk')),
- name TEXT NOT NULL, blocked INTEGER DEFAULT 0,created INTEGER NOT NULL
+ name TEXT NOT NULL, blocked INTEGER DEFAULT 0,created INTEGER NOT NULL,
+ verified INTEGER NOT NULL DEFAULT 0, mfa TEXT, mfa_pending TEXT, mfa_step INTEGER NOT NULL DEFAULT -1,
+ prefs TEXT NOT NULL DEFAULT '{"email":true}'
 );
 CREATE TABLE IF NOT EXISTS sessions (
- digest TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, expires INTEGER NOT NULL
+ digest TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, expires INTEGER NOT NULL,
+ elevated INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS merchants (
  uid TEXT PRIMARY KEY REFERENCES users,company TEXT NOT NULL,reference TEXT NOT NULL,
@@ -40,6 +43,7 @@ CREATE TABLE IF NOT EXISTS orders (
  id TEXT PRIMARY KEY, deal TEXT REFERENCES deals, buyer TEXT REFERENCES users, merchant TEXT REFERENCES users,
  referral TEXT REFERENCES creators, total INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0,
  state TEXT NOT NULL, tracking TEXT, created INTEGER NOT NULL, paidout INTEGER NOT NULL DEFAULT 0,
+ terms TEXT, consent INTEGER,
  UNIQUE(deal,buyer), CHECK(refunded>=0 AND refunded<=total)
 );
 CREATE TABLE IF NOT EXISTS postings (
@@ -68,4 +72,22 @@ CREATE INDEX IF NOT EXISTS my_orders ON orders(buyer,created);
 CREATE INDEX IF NOT EXISTS merchant_orders ON orders(merchant,created);
 CREATE INDEX IF NOT EXISTS notes_user ON notes(uid,id);
 CREATE INDEX IF NOT EXISTS recent ON audit(uid,ts);
-PRAGMA user_version=1;
+-- M1 · identity, evidence and consumer controls (user_version 2)
+CREATE TABLE IF NOT EXISTS tokens (
+ digest TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, purpose TEXT NOT NULL CHECK(purpose IN('verify','recover')),
+ expires INTEGER NOT NULL, used INTEGER, created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outbox (
+ id INTEGER PRIMARY KEY, uid TEXT REFERENCES users, kind TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS offer_versions (
+ id INTEGER PRIMARY KEY, deal TEXT NOT NULL REFERENCES deals, version INTEGER NOT NULL, merchant TEXT NOT NULL REFERENCES users,
+ seller TEXT NOT NULL, terms TEXT NOT NULL, hash TEXT NOT NULL, disclosure TEXT NOT NULL, region TEXT NOT NULL,
+ approved_by TEXT, reason TEXT, ts INTEGER NOT NULL, UNIQUE(deal,version)
+);
+CREATE TABLE IF NOT EXISTS privacy (
+ id TEXT PRIMARY KEY, uid TEXT NOT NULL REFERENCES users, kind TEXT NOT NULL CHECK(kind IN('export','erase')),
+ status TEXT NOT NULL DEFAULT 'open', ts INTEGER NOT NULL, reviewer TEXT REFERENCES users, decided INTEGER
+);
+CREATE INDEX IF NOT EXISTS outbox_user ON outbox(uid,id);
+PRAGMA user_version=2;
