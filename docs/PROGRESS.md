@@ -40,6 +40,9 @@ Work done in a phone-only cloud session (Linux container, Node 24.24.0, Chromium
 | M5 native Android/iOS packages, store submission | ⛔ blocked | needs developer accounts and signing keys (owner) |
 | Private full-site preview on the phone: the real `src/` server modules (via `src/api.js`) on SQLite compiled to JavaScript inside the page; demo-accounts panel as a test aid | ✅ tested | `web/`, `web/test.cjs` (strict CSP, no outbound requests, 6 roles × AR/EN, reserve → close with step-up → pay) |
 | Seller commission shown only to sellers and staff; buyers see the price they pay incl. the one-time 99¢ fee | ✅ | `tests/roles.cjs`, `web/test.cjs` |
+| UNLOQ Plus (optional membership, simulated billing): fee waived on completed orders, frozen per order; cancel keeps benefits to period end; merchants never see membership | ✅ tested | `tests/plus.test.js`, `web/test.cjs` |
+| Terms and conditions v1.0 page, 'terms apply' notices, participation-fee wording | ✅ tested | `tests/roles.cjs`, `web/test.cjs` |
+| Developer launch handoff | 📝 | `docs/DEVELOPER_HANDOFF.md` |
 | Private staging deployment | 📝 plan only | `docs/DEPLOYMENT_PLAN.md` |
 
 ## How to rerun
