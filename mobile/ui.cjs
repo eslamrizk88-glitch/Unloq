@@ -64,7 +64,16 @@ const errors=[]
   // Reset clears the simulation
   await tap('switcher');await tap('reset');await tap('restart')
   await as('buyer');await tap('account');await page.getByText('لا توجد عناصر حاليًا.').first().waitFor()
+  // Sandboxed viewers may block storage entirely: the walkthrough must still boot and work in memory
+  const blockedCtx=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true})
+  await blockedCtx.addInitScript(()=>{for(const k of ['localStorage','sessionStorage'])Object.defineProperty(window,k,{get(){throw new DOMException('blocked','SecurityError')}})})
+  const bp=await blockedCtx.newPage();bp.on('pageerror',e=>errors.push('blocked storage: '+e.message))
+  await bp.goto(url);await bp.locator('h1').waitFor()
+  await bp.locator('[data-act="detail:desk"]:visible').first().tap()
+  await bp.locator('form[data-form="reserve:desk"] button').tap()
+  await bp.locator('dialog[open]').getByText('$5.00',{exact:true}).waitFor()
+  await blockedCtx.close()
   assert.deepEqual(errors,[])
-  console.log('PASS mobile walkthrough: 6 roles x AR/EN x 360/390/768 and full tap flow to seller debt and reset')
+  console.log('PASS mobile walkthrough: 6 roles x AR/EN x 360/390/768 and full tap flow to seller debt and reset, storage blocked')
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e,errors);process.exitCode=1;server.close()})

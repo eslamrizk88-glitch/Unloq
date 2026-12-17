@@ -1,6 +1,10 @@
 const $=s=>document.querySelector(s),modal=$('dialog')
-let db,ar=localStorage.lang?localStorage.lang==='ar':true,view='home',slide=0,filter='all',query='',timer
-const save=()=>localStorage.lang=ar?'ar':'en'
+// Storage can be blocked (private mode, sandboxed frames); fall back to memory so the app still runs
+const memory=()=>Object.create({clear(){for(const k of Object.keys(this))delete this[k]},removeItem(k){delete this[k]}})
+const storage=k=>{try{const s=globalThis[k];s.getItem('x');return s}catch{return memory()}}
+const keep=storage('localStorage'),temp=storage('sessionStorage')
+let db,ar=keep.lang?keep.lang==='ar':true,view='home',slide=0,filter='all',query='',timer
+const save=()=>keep.lang=ar?'ar':'en'
 const t=(a,b)=>ar?b:a,esc=v=>String(v).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])),nameOf=d=>esc(ar?d.ar:d.en),fmt=n=>(n<0?'-':'')+'$'+(Math.abs(n)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),money=n=>'<bdi dir="ltr">'+fmt(n)+'</bdi>',num=n=>n.toLocaleString('en-US'),date=v=>new Date(v).toLocaleString(ar?'ar-EG-u-nu-latn':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'UTC'})+' UTC'
 const paths={play:'M6 3 21 12 6 21Z',pause:'M8 5v14M16 5v14',heart:'M12 21 3 12C-2 5 7 0 12 6 17 0 26 5 21 12Z',search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',close:'m5 5 14 14M5 19 19 5',globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',group:'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2q0-4 8-4t8 4v2M17 5q5 3 0 6m2 4q4 1 3 6',person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2Z',home:'M3 10 12 3 21 10v11h-6v-7H9v7H3Z',plus:'M12 5v14M5 12H19',bolt:'M14 2 4 14h7l-1 8 10-12h-7Z',share:'M12 15V3m-5 5 5-5 5 5M5 13H3v8h18v-8h-2',check:'m4 12 5 5L20 6',bag:'M4 8h16l1 13H3ZM8 10V6a4 4 0 0 1 8 0v4',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',menu:'M4 6h16M4 12h16M4 18h16'}
 const icon=(k,w=20,f=false)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="'+(f?'currentColor':'none')+'"><path d="'+paths[k]+'"/></svg>'
@@ -67,7 +71,7 @@ function details(d){
  let top='<div class="photo '+id+'">'+img(d).replace('<img','<img class="thumb"')+'</div><div class="spread"><strong class="money">'+(d.lock&&!d.lock.price?'—':money(q.price))+'</strong>'+stage(d)+'</div><p class="small">'+esc(d.spec[+ar])+'</p>'
  let body=''
  if(d.paused&&!d.order){body=panel(t('Group under review','الحملة قيد المراجعة'))+(d.cap&&!d.lock?btn('undo:'+id,t('Withdraw','إلغاء الحجز'),'btn full'):'')}else if(!d.lock){
-  body=(sessionStorage[d.id]?'<p>'+t('Creator link · no reward paid','رابط صانع محتوى · بدون مكافأة')+'</p>':'')+'<div class="panel">'+q.rows.map(r=>line(num(r.min)+t(' reservations',' حجز')+' · '+num(r.count)+t(' eligible',' مؤهل'),(q.hit===r?icon('check',17):'')+money(r.price))).join('')+'</div><p class="small">'+num(q.count)+' / '+num(d.stock)+t(' reserved · ',' حجز · ')+num(d.watch+Number(!!d.saved))+t(' following · Closes ',' متابع · الإغلاق ')+date(d.end)+'</p>'
+  body=(temp[d.id]?'<p>'+t('Creator link · no reward paid','رابط صانع محتوى · بدون مكافأة')+'</p>':'')+'<div class="panel">'+q.rows.map(r=>line(num(r.min)+t(' reservations',' حجز')+' · '+num(r.count)+t(' eligible',' مؤهل'),(q.hit===r?icon('check',17):'')+money(r.price))).join('')+'</div><p class="small">'+num(q.count)+' / '+num(d.stock)+t(' reserved · ',' حجز · ')+num(d.watch+Number(!!d.saved))+t(' following · Closes ',' متابع · الإغلاق ')+date(d.end)+'</p>'
   body+=form('reserve:'+id,input('cap',t('Your maximum including the fee (USD)','أقصى سعر شامل الرسوم بالدولار'),((d.cap??q.price)/100).toFixed(2),'number')+'<p class="small">'+t('Free to join or withdraw before close. If the price exceeds your limit, you get no offer. No automatic purchase.','الحجز والانسحاب مجانًا قبل الإغلاق. لو السعر عدى حدك مش هيجيلك عرض. الشراء اختياري.')+'</p>',!db.user?t('Sign in to reserve','سجّل الدخول للحجز'):d.cap?t('Update price limit','تحديث الحد الأقصى'):q.count>=d.stock?t('Join free waitlist','انضم لقائمة الانتظار'):t('Confirm free reservation','تأكيد الحجز المجاني'))
   if(d.cap)body+=btn('undo:'+id,t('Withdraw reservation','إلغاء الحجز'),'btn outline full')
   body+='<div class="row">'+btn('watch:'+id,icon('heart',18,d.saved)+t(d.saved?'Saved':'Save',d.saved?'محفوظ':'حفظ'),'btn outline')+btn('share:'+id,icon('share',18)+t('Share','مشاركة'),'btn outline')+'</div>'
@@ -322,7 +326,7 @@ async function click(e){
  case 'erase':return confirmBox(t('Ask to delete your account? Risk reviews it. Order and payment records stay for accounting.','تطلب حذف حسابك؟ فريق المخاطر بيراجع الطلب. سجلات الطلبات والمدفوعات بتفضل للمحاسبة.'),'eraseYes')
  case 'eraseYes':await refresh('erase',{});return notice(t('Deletion request sent for review.','اتبعت طلب الحذف للمراجعة.'))
  case 'privacy':return refresh('privacy',{id,accept:z==='yes'})
- case 'logout':await api(a);pendingDeal='';sessionStorage.clear();return go('home')
+ case 'logout':await api(a);pendingDeal='';temp.clear();return go('home')
  case 'refresh':return refresh('state')
  case 'watch':await api(a,{id,on:!d.saved});render();if(modal.open)details(deal(id));return
  case 'undo':return refresh(a,{id})
@@ -386,7 +390,7 @@ async function submit(f){
  if(a==='reserve'){
   if(!db.user){pendingDeal=id;return openBox('UNLOQ',auth())}
   const prior=deal(id).quote.price
-  await api('reserve',{id,cap:cents(v.cap),region:'VA',referral:sessionStorage[id]||null})
+  await api('reserve',{id,cap:cents(v.cap),region:'VA',referral:temp[id]||null})
   render();success(deal(id),prior);return
  }
  if(a==='request'){
@@ -410,9 +414,9 @@ async function submit(f){
 }
 // Keep what the person typed if the session expired mid-form
 let lastForm=null
-function saveDraft(){if(lastForm)sessionStorage.draft=JSON.stringify(lastForm)}
+function saveDraft(){if(lastForm)temp.draft=JSON.stringify(lastForm)}
 function restoreDraft(){
- const d=sessionStorage.draft&&JSON.parse(sessionStorage.draft);delete sessionStorage.draft
+ const d=temp.draft&&JSON.parse(temp.draft);delete temp.draft
  if(!d)return
  const [a,id]=d.form.split(':')
  if(a==='request')newRequest(db.requests.find(r=>r.id===id))
@@ -439,7 +443,7 @@ task(async()=>{
  const deep=deal(location.hash.slice(1)),via=new URLSearchParams(location.search).get('via')
  if(deep){
   if(via&&/^[a-f0-9]{20}$/.test(via)){
-   sessionStorage[deep.id]=via
+   temp[deep.id]=via
    if(db.user)await api('visit',{id:via})
   }
   details(deep)
