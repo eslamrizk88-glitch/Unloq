@@ -6,7 +6,7 @@ import {seed} from './fixtures.js'
 import {newSecret} from './security.js'
 export const STAFF=['admin','finance','risk']
 export const termsHash=terms=>createHash('sha256').update(typeof terms==='string'?terms:JSON.stringify(terms)).digest('hex')
-export const DISCLOSURE='fee-99c-v1|commission-5pct-merchandise|before-tax|VA-only|returns-14d'
+export const DISCLOSURE='fee-99c-v1|commission-5pct-merchandise|before-tax|VA-only|returns-14d|participation-fee-no-customer-commission|tos-1.0'
 export const token=()=>randomBytes(24).toString('hex')
 export const uid=()=>randomBytes(10).toString('hex')
 export const digest=s=>createHash('sha256').update(s).digest('hex')

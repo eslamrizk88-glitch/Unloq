@@ -32,8 +32,11 @@ const server=http.createServer((req,res)=>{
     const text=()=>page.locator('body').innerText()
     // Guest: no seller commission shown
     await tap('main [data-act="detail:desk"]');await page.locator('dialog[open] form[data-form="reserve:desk"]').waitFor()
-    assert.doesNotMatch(await page.locator('dialog[open]').innerText(),/5%|5٪|عمولة|commission/i)
-    await shot('02-deal-guest-ar');await page.keyboard.press('Escape')
+    assert.doesNotMatch(await page.locator('dialog[open]').innerText(),/5%|5٪/)
+    await shot('02-deal-guest-ar')
+    await page.locator('dialog[open] [data-act=terms]').first().tap();await page.locator('dialog[open] details').nth(11).waitFor()
+    assert.match(await page.locator('dialog[open]').innerText(),/تطبق هذه الشروط والأحكام[\s\S]*لا توجد عمولة على العميل/);await shot('02b-terms-ar')
+    await page.keyboard.press('Escape')
     // Every role in Arabic, then English: workspace renders, no broken text, no horizontal scroll
     for(const lang of ['ar','en'])for(const id of ['buyer','merchant','creator','admin','finance','risk']){
       await as(id)
@@ -55,7 +58,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('dialog[open]').waitFor({state:'hidden'});await page.getByText(/مغلق/).first().waitFor()
     await as('buyer');await tap('[data-act=home]');await tap('main [data-act="detail:desk"]')
     const offer=await page.locator('dialog[open]').innerText()
-    assert.doesNotMatch(offer,/عمولة|5٪/);await shot('06-offer-ar')
+    assert.doesNotMatch(offer,/5٪|5%/);assert.match(offer,/رسوم المشاركة عبر المنصة/);assert.match(offer,/الشروط والأحكام/);await shot('06-offer-ar')
     await tap('dialog[open] [data-act^="pay:desk:"]');await page.locator('dialog[open]').getByText('UQ-',{exact:false}).waitFor();await shot('07-paid-ar')
     await tap('dialog[open] [data-act=x]')
     await as('merchant');await page.locator('main [data-act^="ship:"]').first().waitFor();await shot('08-merchant-ship-ar')

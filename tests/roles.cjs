@@ -81,7 +81,17 @@ let front=null // background tabs pause animation frames; the app also refreshes
    await tap('detail:desk')
    await page.locator('dialog[open] form[data-form="reserve:desk"]').waitFor()
    // Seller commission is a seller term: never shown to guests or buyers
-   assert.doesNotMatch(await page.locator('dialog[open]').innerText(),/5%|5٪|commission|عمولة/i,'guest sees seller commission')
+   {const text=await page.locator('dialog[open]').innerText()
+    assert.doesNotMatch(text,/5%|5٪/,'guest sees seller commission')
+    assert.match(text,lang==='ar'?/رسوم مشاركة عبر المنصة[\s\S]*لا توجد عمولة على العميل[\s\S]*تطبق الشروط والأحكام/:/participation fee[\s\S]*No commission is charged to the customer[\s\S]*Terms and conditions apply/,'fee and terms notice')
+    if(width===390){
+     await page.locator('dialog[open] [data-act=terms]').first().tap();await page.locator('dialog[open] details').nth(11).waitFor()
+     const terms=await page.locator('dialog[open]').innerText()
+     assert.match(terms,lang==='ar'?/تطبق هذه الشروط والأحكام/:/These terms and conditions apply/)
+     assert.doesNotMatch(terms,/5%|5٪/,'terms page keeps seller commission rate private')
+     if(shots)await page.screenshot({path:join(shots,'terms-'+lang+'.png')})
+     await page.keyboard.press('Escape');await page.locator('dialog[open]').waitFor({state:'hidden'});await tap('detail:desk');await page.locator('dialog[open] form[data-form="reserve:desk"]').waitFor()
+    }}
    if(width===390&&shots)await page.screenshot({path:join(shots,'guest-'+lang+'-deal.png')})
    await context.close()
   }
