@@ -135,7 +135,7 @@ function auth(signup=false){
 function orderRow(o){
  const d=deal(o.deal),r=role()
  let buttons=btn('detail:'+d.id,t('Details','التفاصيل'),'under')
- let info=stateName(o.state)+' · '+money(o.total-o.refunded)+(o.tracking?' · '+esc(o.tracking):'')
+ let info=stateName(o.state)+' · '+money(o.total-o.refunded)+(o.tracking?' · <span dir="ltr">'+esc(o.tracking)+'</span>'+(o.state==='shipped'&&o.carrier?' · '+({in_transit:t('In transit (test carrier)','في الطريق (ناقل تجريبي)'),unknown:t('Not found at test carrier','مش موجود عند الناقل التجريبي'),manual:t('Tracking entered by seller','رقم تتبع من البائع')})[o.carrier]:''):'')
  if(o.refunded)info+=' · '+t('Refund ','مسترد ')+money(o.refunded)
  if(r==='buyer'){
   if(o.state==='shipped')buttons+=btn('deliver:'+o.id,t('Confirm delivery','تأكيد الاستلام'))

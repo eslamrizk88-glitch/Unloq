@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {ledger} from '../src/ledger.js'
-import {fakes,processor,providerMode,blocked,sign,verify} from '../src/providers.js'
+import {fakes,processor,providerMode,blocked,sign,verify,trackStatus} from '../src/providers.js'
 
 test('brief acceptance: 70 orders at $120 after close with 100 qualifying reservations',()=>{
  const l=ledger()
@@ -102,4 +102,11 @@ test('signed events: raw bytes, tolerance, tampering, duplicates, out-of-order, 
  const other=fakes({account:'acct_someone_else'}).event('payment.succeeded',{order:'o2',currency:'USD'},now)
  assert.equal(p.receive(other.raw,other.header).status,'rejected')
  assert.equal(verify(good.raw,good.header,f.secret,now).id,good.id)
+})
+test('shipment tracking: manual when providers are off, deterministic fake carrier otherwise, never contacted',()=>{
+  assert.equal(trackStatus('',  'off'),null)
+  assert.deepEqual(trackStatus('1Z999','off'),{code:'1Z999',status:'manual',mode:'off'})
+  assert.equal(trackStatus('TEST-123','fake').status,'in_transit')
+  assert.equal(trackStatus('1Z999','fake').status,'unknown')
+  assert.throws(()=>trackStatus('TEST-1',providerMode({UNLOQ_PROVIDERS:'fake',NODE_ENV:'production'})),/FAKE_IN_PRODUCTION/)
 })

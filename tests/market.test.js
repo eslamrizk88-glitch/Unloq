@@ -144,6 +144,8 @@ test('HTTP scenarios on a disposable market',async t=>{
  await t.test('dispatch ownership, reconciliation exception and dual approval',async()=>{
   const p={id:oid,tracking:'BOX-2'}
   await call('merchant2','ship',p,403);await call('merchant','ship',p)
+  const shipped=(await buy('state')).orders[0]
+  assert.equal(shipped.tracking,'BOX-2');assert.equal(shipped.carrier,'manual','providers off by default: seller-entered tracking only')
   await buy('deliver',p)
   await call('finance','reconcile',{id:oid,reported:100})
   await call('finance','settle',p,400)

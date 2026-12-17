@@ -1,5 +1,6 @@
 import {uid,termsHash,DISCLOSURE,hash,token} from './store.js'
 import {operations} from './operations.js'
+import {trackStatus} from './providers.js'
 import {check,integer,string,allocation,calculate,offer,DAY} from './rules.js'
 export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
   const log=(who,act,ref)=>run('INSERT INTO audit(uid,action,ref,ts) VALUES(?,?,?,?)',who,act,ref,clock())
@@ -334,7 +335,8 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
     if(['merchant','admin','finance','buyer','risk'].includes(role)){
       const where=role==='merchant'?'merchant=?':role==='buyer'?'buyer=?':'1=?'
       output.orders=all('SELECT id,deal,merchant,total,refunded,state,tracking,created,paidout FROM orders WHERE '+where+' ORDER BY created DESC',where==='1=?'?1:me).map(o=>{
-        if(role==='buyer')return {id:o.id,deal:o.deal,total:o.total,refunded:o.refunded,state:o.state,tracking:o.tracking}
+        o.carrier=trackStatus(o.tracking)?.status||null
+        if(role==='buyer')return {id:o.id,deal:o.deal,total:o.total,refunded:o.refunded,state:o.state,tracking:o.tracking,carrier:o.carrier}
         const net=allocation(o.total,o.refunded)
         const rec=one('SELECT * FROM reconciliation WHERE oid=? ORDER BY rowid DESC LIMIT 1',o.id)
         return {...o,net,balance:net.merchant-o.paidout,settlement:one('SELECT state FROM settlements WHERE oid=?',o.id)?.state,

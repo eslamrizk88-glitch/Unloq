@@ -32,6 +32,12 @@ export function verify(raw,header,secret,now=Date.now(),toleranceMs=300000){
 }
 
 // ---- Deterministic fakes
+// Shipment status shown to buyers and sellers. Off: the seller-entered code only ('manual').
+// Fake: deterministic carrier stub, TEST- codes read as in transit. No carrier is ever contacted.
+export function trackStatus(code,mode=providerMode()){
+  if(!code)return null
+  return mode==='fake'?fakes().carrier.track(code):{code,status:'manual',mode:'off'}
+}
 export function fakes({account='acct_test_platform',secret='whsec_test_only'}={}){
   const merchants=new Map()
   return {
