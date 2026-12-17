@@ -1,7 +1,7 @@
 // Offline read-only shell. Caches static files only. Never caches /api or any private response,
 // and never replays writes: financial actions always need a live server answer.
-const VERSION='unloq-shell-3.1.0'
-const SHELL=['/','/index.html','/style.css','/engine.js','/app.js','/icon.svg','/app.webmanifest','/fonts/DMSans_400Regular.ttf','/fonts/DMSans_700Bold.ttf','/fonts/NotoSansArabic-Regular.ttf','/fonts/NotoSansArabic-Bold.ttf','/desk.webp','/phone.webp','/speaker.webp']
+const VERSION='unloq-shell-3.2.0'
+const SHELL=['/','/index.html','/style.css','/engine.js','/app.js','/icon.svg','/icon-192.png','/icon-512.png','/icon-maskable-512.png','/apple-touch-icon.png','/app.webmanifest','/fonts/DMSans_400Regular.ttf','/fonts/DMSans_700Bold.ttf','/fonts/NotoSansArabic-Regular.ttf','/fonts/NotoSansArabic-Bold.ttf','/desk.webp','/phone.webp','/speaker.webp']
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())))
 // Safe invalidation: a new VERSION deletes every older cache
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))

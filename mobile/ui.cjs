@@ -5,7 +5,7 @@ const assert=require('node:assert/strict')
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path')
 const root=path.join(__dirname,'dist'),shots=process.argv[2]||''
 if(shots)fs.mkdirSync(shots,{recursive:true})
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.mp4':'video/mp4','.ttf':'font/ttf','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.mp4':'video/mp4','.ttf':'font/ttf','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}
 const server=http.createServer((req,res)=>{
  const name=decodeURIComponent(new URL(req.url,'http://x').pathname).replace(/^\/$/,'/index.html')
  const file=path.join(root,path.normalize(name))

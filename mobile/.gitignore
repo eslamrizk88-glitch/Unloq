@@ -4,3 +4,4 @@ dist/*.webmanifest
 dist/fonts/
 dist/icon.svg
 dist/engine.js
+dist/*.png

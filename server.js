@@ -9,7 +9,7 @@ import {market} from './src/market.js'
 import {check,Fault,string} from './src/rules.js'
 
 const base=fileURLToPath(new URL('.',import.meta.url))
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.mp4':'video/mp4','.ttf':'font/ttf','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.txt':'text/plain'}
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.mp4':'video/mp4','.ttf':'font/ttf','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.txt':'text/plain'}
 export function createApp(dir=join(base,'data')){
   if((process.env.UNLOQ_MODE||'local')!=='local'||process.env.NODE_ENV==='production')throw Error('Only local sandbox is implemented')
   const store=connect(dir),{one}=store,m=market(store,undefined,(...x)=>id.mail(...x))
