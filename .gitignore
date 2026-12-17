@@ -1,0 +1,8 @@
+data/
+backups/
+node_modules/
+.env*
+!.env.example
+*.sqlite*
+*.log
+art/*.png

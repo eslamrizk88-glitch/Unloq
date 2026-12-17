@@ -1,0 +1,6 @@
+dist/*.webp
+dist/*.mp4
+dist/*.webmanifest
+dist/fonts/
+dist/icon.svg
+dist/engine.js
