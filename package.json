@@ -13,6 +13,8 @@
     "backup": "node scripts/backup.js",
     "smoke": "node scripts/smoke.js",
     "mobile:build": "node scripts/mobile.js",
-    "mobile:test": "node scripts/mobile.js && cd mobile && node test.cjs"
+    "mobile:test": "node scripts/mobile.js && cd mobile && node test.cjs",
+    "ui": "node tests/ui.cjs && node tests/roles.cjs",
+    "mobile:ui": "node scripts/mobile.js && node mobile/ui.cjs"
   }
 }
