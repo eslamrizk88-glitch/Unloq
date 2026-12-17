@@ -45,6 +45,16 @@ let front=null // background tabs pause animation frames; the app also refreshes
    // Touch targets in the bottom navigation must stay at least 40px tall on phones
    const small=await page.evaluate(()=>[...document.querySelectorAll('nav.mobile button')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<40).length)
    assert.equal(small,0,label+' small touch targets')
+   // Basic accessibility gate (not a full WCAG audit): names, alt text, labels, document language
+   const a11y=await page.evaluate(()=>{
+    const named=el=>(el.getAttribute('aria-label')||el.textContent||'').trim()
+    return {
+     buttons:[...document.querySelectorAll('button')].filter(b=>b.offsetParent&&!named(b)).length,
+     images:[...document.querySelectorAll('img')].filter(i=>!i.hasAttribute('alt')).length,
+     inputs:[...document.querySelectorAll('input,select,textarea')].filter(i=>i.offsetParent&&!i.closest('label')&&!i.getAttribute('aria-label')&&!(i.id&&document.querySelector('label[for="'+i.id+'"]'))).length,
+     lang:document.documentElement.lang
+    }})
+   assert.deepEqual(a11y,{buttons:0,images:0,inputs:0,lang},label+' accessibility')
    if(shots)await page.screenshot({path:join(shots,label+'.png')})
   }
   async function elevateForm(page,id){

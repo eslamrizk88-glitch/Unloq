@@ -256,7 +256,11 @@ function elevateBox(){
 function verifyBox(){
  openBox(t('Confirm your email','تأكيد البريد'),'<p>'+t('This local sandbox sends nothing. Your code is in the local mailbox below.','التجربة المحلية مش بتبعت رسايل. الكود موجود في صندوق الرسائل المحلي تحت.')+'</p>'+form('confirm',input('token',t('Code from the local mailbox','الكود من صندوق الرسائل'),(db.mailbox||[]).find(x=>x.kind==='verify')?.body.match(/[0-9a-f]{48}/)?.[0]||'','text','dir="ltr" pattern="[0-9a-f]{48}"'),t('Confirm email','تأكيد البريد'))+btn('resend',t('Send a new code','إرسال كود جديد'),'under pad'))
 }
+function offline(){
+ $('main').innerHTML='<section class="wrap section"><h2>'+t('You are offline','أنت غير متصل')+'</h2><p class="pad">'+t('UNLOQ needs a connection to show live prices, reservations and orders. Nothing was saved or paid while offline.','UNLOQ محتاج اتصال علشان يعرض الأسعار والحجوزات والطلبات. مفيش حاجة اتحفظت أو اتدفعت وانت أوفلاين.')+'</p>'+btn('reload',t('Try again','حاول تاني'),'btn primary pad')+'</section>'
+}
 function error(e){
+ if(!db){document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';return offline()}
  if(e.message==='AUTH'){saveDraft();return openBox('UNLOQ',auth())}
  if(['REAUTH','MFA_SETUP'].includes(e.message))return elevateBox()
  if(e.message==='VERIFY')return verifyBox()
@@ -286,7 +290,8 @@ async function refresh(a,p){
 }
 async function click(e){
  const b=e.target.closest('[data-act]');if(!b)return
- const [a,id,z]=b.dataset.act.split(':'),d=db.deals.find(d=>d.id===id),r=db.requests.find(r=>r.id===id)
+ const [a,id,z]=b.dataset.act.split(':'),d=db?.deals.find(d=>d.id===id),r=db?.requests.find(r=>r.id===id)
+ if(a==='reload')return location.reload()
  if(!db.user&&['new','watch','vote'].includes(a))return openBox('UNLOQ',auth())
  if(['studio','account','requests','saved','home'].includes(a))await api()
  if(['home','feed','requests','saved','account','studio'].includes(a))return go(a)
@@ -440,3 +445,4 @@ task(async()=>{
   details(deep)
  }
 })
+if('serviceWorker' in navigator&&location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname))navigator.serviceWorker.register('/sw.js').catch(()=>{})
