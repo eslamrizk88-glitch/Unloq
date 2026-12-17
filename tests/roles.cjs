@@ -88,6 +88,10 @@ let front=null // background tabs pause animation frames; the app also refreshes
    for(const width of [360,390,768]){
     const {context,page,tap}=await signIn(id,width,'ar')
     await verify(page,id+'-ar-'+width,'ar')
+    // Role-specific operations views: risk signals, admin analytics, merchant inventory; never shown to others
+    const ops={risk:'مؤشرات احتيال',admin:'تحليلات الأعمال',merchant:'المخزون المتبقي'},body=await page.locator('main').innerText()
+    for(const [r,h] of Object.entries(ops))assert.equal(body.includes(h),r===id,id+' sees '+r+' operations view')
+    if(shots&&width===390&&ops[id])await page.screenshot({path:join(shots,'ops-'+id+'-ar.png'),fullPage:true})
     await tap('lang')
     await verify(page,id+'-en-'+width,'en')
     await context.close()

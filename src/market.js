@@ -1,4 +1,5 @@
 import {uid,termsHash,DISCLOSURE,hash,token} from './store.js'
+import {operations} from './operations.js'
 import {check,integer,string,allocation,calculate,offer,DAY} from './rules.js'
 export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
   const log=(who,act,ref)=>run('INSERT INTO audit(uid,action,ref,ts) VALUES(?,?,?,?)',who,act,ref,clock())
@@ -9,6 +10,7 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
     const u=one('SELECT prefs FROM users WHERE id=? AND blocked=0',who)
     if(u&&JSON.parse(u.prefs).email!==false)mail(who,'notice',en+' · '+ar,'In-app notice copy. Local outbox only; nothing is sent.')
   }
+  const ops=operations({one,all},clock)
   const active=id=>one("SELECT * FROM merchants WHERE uid=? AND status='approved'",id)
   function price(d){
     const terms=JSON.parse(d.terms)
@@ -325,6 +327,7 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
       output.pending=all("SELECT uid,company,reference FROM merchants WHERE status='pending'")
       output.flags=all("SELECT merchant,COUNT(*) sales,SUM(total) gross,SUM(refunded) refunds FROM orders WHERE created>=? GROUP BY merchant",clock()-365*DAY)
       output.exceptions=all('SELECT * FROM reconciliation WHERE expected!=reported ORDER BY rowid DESC LIMIT 40')
+      output.signals=ops.fraudSignals()
       output.privacy=all("SELECT id,kind,status,ts FROM privacy WHERE kind='erase' AND status='open' ORDER BY ts")
     }
     if(['risk','admin'].includes(role))output.audit=all('SELECT action,ref,ts FROM audit ORDER BY id DESC LIMIT 30')
@@ -338,6 +341,8 @@ export function market({one,all,run,transaction},clock=Date.now,mail=()=>{}){
           matched:!!rec&&rec.expected===net.customer&&rec.reported===net.customer}
       })
     }
+    if(role==='admin')output.analytics=ops.analytics()
+    if(role==='merchant')output.inventory=ops.inventory(me)
     if(['finance','admin'].includes(role))output.ledger=all('SELECT * FROM postings ORDER BY id DESC')
     if(role==='creator')output.links=all('SELECT * FROM creators WHERE uid=?',me).map(l=>{
       const m=one('SELECT COUNT(*) conversions,COALESCE(SUM(total-refunded),0) gross FROM orders WHERE referral=? AND total>refunded',l.code)
