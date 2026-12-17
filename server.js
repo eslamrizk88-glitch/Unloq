@@ -1,20 +1,16 @@
-import {summarize} from './src/insights.js'
 import {createServer} from 'node:http'
 import {readFileSync,existsSync,statSync} from 'node:fs'
 import {join,extname} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {connect,digest,STAFF} from './src/store.js'
-import {identity} from './src/identity.js'
-import {market} from './src/market.js'
-import {check,Fault,string} from './src/rules.js'
+import {connect} from './src/store.js'
+import {createApi} from './src/api.js'
+import {check,Fault} from './src/rules.js'
 
 const base=fileURLToPath(new URL('.',import.meta.url))
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.mp4':'video/mp4','.ttf':'font/ttf','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.txt':'text/plain'}
 export function createApp(dir=join(base,'data')){
   if((process.env.UNLOQ_MODE||'local')!=='local'||process.env.NODE_ENV==='production')throw Error('Only local sandbox is implemented')
-  const store=connect(dir),{one}=store,m=market(store,undefined,(...x)=>id.mail(...x))
-  const attempts=new Map(),writes=new Map()
-  const id=identity(store,dir)
+  const store=connect(dir),api=createApi(store,dir,process.env)
   const server=createServer(async(req,res)=>{
     const json=(code,body)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body))}
     res.setHeader('X-Content-Type-Options','nosniff')
@@ -31,51 +27,8 @@ export function createApp(dir=join(base,'data')){
         for await (const chunk of req){data+=chunk;check(data.length<=12000,'SIZE',413)}
         let p
         try{p=JSON.parse(data)}catch{throw new Fault('INVALID')}
-        check(p&&typeof p==='object'&&!Array.isArray(p))
-        const a=string(p.action,40),session=digest(req.headers.cookie?.match(/(?:^|; *)uq=([0-9a-f]{48})(?:;|$)/)?.[1]||'')
-        m.tick()
-        let u=one('SELECT u.* FROM users u JOIN sessions s ON s.uid=u.id WHERE s.digest=? AND s.expires>? AND u.blocked=0',session,Date.now()),result
-        if(['login','signup','logout','recover','reset','confirm'].includes(a)){
-          const slot=Math.floor(Date.now()/60000)
-          if(!attempts.has(slot))attempts.clear()
-          attempts.set(slot,(attempts.get(slot)||0)+1)
-          check(attempts.get(slot)<=60,'LIMIT',429)
-          const out=store.transaction(()=>id.anonymous(a,p,res,session,u))
-          u=out.user;result=out.result
-          if(u&&['login','signup'].includes(a))m.log(u.id,a,null)
-        }else if(a!=='state'){
-          check(u,'AUTH',401)
-          check(p.as===u.email,'SESSION',409)
-          // Per-account write throttle (fixed one-minute window)
-          const wslot='w'+Math.floor(Date.now()/60000)+u.id
-          writes.set(wslot,(writes.get(wslot)||0)+1)
-          if(writes.size>5000)writes.clear()
-          check(writes.get(wslot)<=Number(process.env.UNLOQ_WRITES_PER_MINUTE||120),'LIMIT',429)
-          if(a==='elevate'){
-            const slot='e'+Math.floor(Date.now()/60000)+u.id
-            attempts.set(slot,(attempts.get(slot)||0)+1)
-            check(attempts.get(slot)<=5,'LIMIT',429)
-          }
-          result=store.transaction(()=>id.signedIn(u,a,p,session))
-          if(result)m.log(u.id,a,null)
-          else{
-            id.guard(u,a,session)
-            if(a==='summary'){
-              check(['finance','admin'].includes(u.role),'FORBIDDEN',403)
-              result={text:await summarize(m.snapshot(u),p.lang)}
-            }else result=m.act(u,a,p)
-          }
-          u=one('SELECT * FROM users WHERE id=? AND blocked=0',u.id)
-        }
-        const view=m.snapshot(u)
-        if(u){
-          const s=one('SELECT elevated FROM sessions WHERE uid=? AND digest=?',u.id,session)
-          view.user.verified=!!u.verified
-          view.user.prefs=JSON.parse(u.prefs)
-          if(STAFF.includes(u.role))view.user.mfa={enrolled:!!u.mfa,until:Math.max(0,s?.elevated||0)}
-          view.mailbox=id.mailbox(u)
-        }
-        return json(200,{...view,model:!!process.env.UNLOQ_LOCAL_MODEL,result})
+        const out=await api.handle(p,req.headers.cookie?.match(/(?:^|; *)uq=([0-9a-f]{48})(?:;|$)/)?.[1]||'',res)
+        return json(out.status,out.body)
       }
       check(req.method==='GET'||req.method==='HEAD','METHOD',405)
       const file=url.pathname==='/'?'index.html':url.pathname.slice(1)
@@ -103,7 +56,7 @@ export function createApp(dir=join(base,'data')){
       json(e.status||500,{error:e instanceof Fault?e.message:'SERVER'})
     }
   })
-  const timer=setInterval(()=>m.tick(),30000);timer.unref()
+  const timer=setInterval(()=>api.tick(),30000);timer.unref()
   server.on('close',()=>{clearInterval(timer);store.db.close()})
   return server
 }
