@@ -1,4 +1,4 @@
-# Handoff status · UNLOQ 3.1 local (17 Dec 2026)
+# Handoff status · UNLOQ 3.2 local (17 Dec 2026)
 
 Work done in a phone-only cloud session (Linux container, Node 24.24.0, Chromium via Playwright, PostgreSQL 16). Everything below is **simulation or local test evidence**. Nothing is live, deployed, charged or sent.
 
@@ -30,8 +30,13 @@ Work done in a phone-only cloud session (Linux container, Node 24.24.0, Chromium
 | M3 double-entry ledger; brief's 70-order example ($8,469.30 / $69.30 / $420 / $489.30 / $7,980 → $482.31 after one refund); tax/shipping separate; seller-borne processing; debt after payout | ✅ | same |
 | M3 real provider adapters, bank imports | ⛔ blocked | needs merchant-of-record decision, provider accounts, test credentials |
 | M4 versioned rules with independent reviewer and explicit activation (no auto-enable); cohort suppression for seller exports | ✅ | `src/compliance.js`, `tests/compliance.test.js` |
-| M4 moderation, search, analytics, cross-browser QA | ⏳ not done | Chromium only |
+| M4 fraud signals for risk (reservation velocity, referral concentration, refund rate, repeated reconciliation mismatch, many open cases): review only, nothing blocked automatically | ✅ | `src/operations.js`, `tests/operations.test.js`, role view in `tests/roles.cjs` |
+| M4 admin business analytics (ledger totals, funnel, conversion, per-deal) | ✅ | same |
+| Merchant inventory (own deals only, sold/remaining/reserved, waitlist suppressed `<10`, no buyer data) | ✅ | same |
+| Shipment tracking status for buyer and seller (manual when providers off; fake test carrier) | ✅ | `tests/providers.test.js`, `tests/market.test.js` |
+| M4 moderation, search, cross-browser QA | ⏳ not done | Chromium only |
 | M5 offline read-only shell, no API caching, safe cache invalidation | ✅ | `public/sw.js`, `tests/offline.cjs` |
+| M5 installability: manifest, PNG + maskable icons, apple-touch-icon, iOS meta | ✅ | `tests/offline.cjs`, `docs/NATIVE_APPS.md` |
 | M5 native Android/iOS packages, store submission | ⛔ blocked | needs developer accounts and signing keys (owner) |
 | Private staging deployment | 📝 plan only | `docs/DEPLOYMENT_PLAN.md` |
 
