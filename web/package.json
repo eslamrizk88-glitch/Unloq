@@ -1,0 +1,8 @@
+{
+  "name": "unloq-web-preview",
+  "private": true,
+  "type": "module",
+  "description": "Private browser preview: the real src/ server modules running on SQLite (WASM) inside the page. Not a production build.",
+  "scripts": {"build": "node build.js"},
+  "devDependencies": {"esbuild": "0.25.10", "sql.js": "1.13.0", "@noble/hashes": "1.8.0", "buffer": "6.0.3"}
+}

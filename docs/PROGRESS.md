@@ -38,16 +38,22 @@ Work done in a phone-only cloud session (Linux container, Node 24.24.0, Chromium
 | M5 offline read-only shell, no API caching, safe cache invalidation | ✅ | `public/sw.js`, `tests/offline.cjs` |
 | M5 installability: manifest, PNG + maskable icons, apple-touch-icon, iOS meta | ✅ | `tests/offline.cjs`, `docs/NATIVE_APPS.md` |
 | M5 native Android/iOS packages, store submission | ⛔ blocked | needs developer accounts and signing keys (owner) |
+| Private full-site preview on the phone: the real `src/` server modules (via `src/api.js`) on SQLite compiled to JavaScript inside the page; demo-accounts panel as a test aid | ✅ tested | `web/`, `web/test.cjs` (strict CSP, no outbound requests, 6 roles × AR/EN, reserve → close with step-up → pay) |
+| Seller commission shown only to sellers and staff; buyers see the price they pay incl. the one-time 99¢ fee | ✅ | `tests/roles.cjs`, `web/test.cjs` |
 | Private staging deployment | 📝 plan only | `docs/DEPLOYMENT_PLAN.md` |
 
 ## How to rerun
 
 ```
 npm run check && npm test && npm run smoke && npm run mobile:test   # no dependencies
-npm run ui && npm run mobile:ui                                     # needs Playwright + Chromium
+npm run ui && npm run mobile:ui && npm run web                      # needs Playwright + Chromium
 cd prod && npm install && npm run typecheck && npm test             # needs PostgreSQL 16 binaries
 ```
 
 ## Not tested
 
 Real phones, iOS Safari, Firefox, Windows/macOS, load, penetration testing, real providers, real email, legal/tax/Sharia review. The mobile walkthrough is a simulation with a role picker; it is not a security boundary and must not ship in an authenticated build.
+
+## Preview limits (web/)
+
+The phone preview is a private test build, not production. Data stays in that browser only (localStorage, cleared by "Reset all data"). Password hashing uses a lower scrypt cost there so phones stay fast, and the session is held in page storage rather than an HttpOnly cookie. The demo-accounts panel shows test passwords and live staff codes; it must never ship in an authenticated build.

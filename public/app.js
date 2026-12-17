@@ -206,9 +206,9 @@ function studio(){
    group(t('Reconciliation exceptions · history','سجل فروق المطابقة'),db.exceptions.map(x=>box('#'+x.oid.slice(-8),money(x.expected)+' / '+money(x.reported))))+
    group(t('Account deletion requests','طلبات حذف الحسابات'),(db.privacy||[]).map(x=>box('#'+x.id.slice(-8)+' · '+date(x.ts),t('Orders and ledger stay. Open orders or cases block deletion.','الطلبات والقيود بتفضل. الطلبات أو الشكاوى المفتوحة بتمنع الحذف.'),btn('privacy:'+x.id+':yes',t('Delete','حذف'))+btn('privacy:'+x.id+':no',t('Decline','رفض'),'btn outline'))))
  }
- if(db.signals)body+=group(t('Fraud signals · for review, nothing is blocked automatically','مؤشرات احتيال · للمراجعة فقط، مفيش حظر تلقائي'),db.signals.map(x=>box(esc(({velocity:t('Reservation velocity','سرعة حجز عالية'),referral:t('Referral concentration','تركيز إحالات'),refunds:t('High refund rate','نسبة استرداد عالية'),mismatch:t('Repeated reconciliation mismatch','فروق مطابقة متكررة'),cases:t('Many open cases','شكاوى مفتوحة كتير')})[x.kind]||x.kind),'<span dir="auto">'+esc(x.subject)+'</span> · '+esc(String(x.value))+(x.detail?' · <span dir="auto">'+esc(x.detail)+'</span>':''))))
+ if(db.signals)body+=group(t('Fraud signals · for review, nothing is blocked automatically','مؤشرات احتيال · للمراجعة فقط دون حظر تلقائي'),db.signals.map(x=>box(esc(({velocity:t('Reservation velocity','سرعة حجز عالية'),referral:t('Referral concentration','تركيز إحالات'),refunds:t('High refund rate','نسبة استرداد عالية'),mismatch:t('Repeated reconciliation mismatch','فروق مطابقة متكررة'),cases:t('Many open cases','شكاوى مفتوحة كتير')})[x.kind]||x.kind),'<span dir="auto">'+esc(x.subject)+'</span> · '+esc(String(x.value))+(x.detail?' · <span dir="auto">'+esc(x.detail)+'</span>':''))))
  if(db.analytics){const a=db.analytics,f=a.funnel
-  body+=group(t('Business analytics','تحليلات الأعمال'),[box(t('Funnel · test accounts only','مسار الشراء · حسابات الاختبار بس'),[[t('Saved','محفوظ'),f.saved],[t('Reservations','حجوزات'),f.reservations],[t('Eligible','مؤهل'),f.eligible],[t('Orders','طلبات'),f.orders],[t('Refunded','مسترد'),f.refunded]].map(([k,v])=>k+' '+v).join(' · ')+' · '+t('Conversion ','التحويل ')+a.conversion+'%'),
+  body+=group(t('Business analytics','تحليلات الأعمال'),[box(t('Funnel · test accounts only','مسار الشراء · حسابات الاختبار فقط'),[[t('Saved','محفوظ'),f.saved],[t('Reservations','حجوزات'),f.reservations],[t('Eligible','مؤهل'),f.eligible],[t('Orders','طلبات'),f.orders],[t('Refunded','مسترد'),f.refunded]].map(([k,v])=>k+' '+v).join(' · ')+' · '+t('Conversion ','التحويل ')+a.conversion+'%'),
    ...a.deals.map(d=>box(nameOf(d),(d.locked?t('Closed','مغلق'):t('Open','مفتوح'))+' · '+d.reserved+t(' reserved incl. demo · ',' حجز شامل التجريبي · ')+d.orders+t(' orders · ',' طلب · ')+money(d.net)))])}
  if(db.inventory)body+=group(t('Inventory remaining','المخزون المتبقي'),db.inventory.map(x=>box(nameOf(x),t('Stock ','المخزون ')+x.stock+' · '+t('Sold ','مباع ')+x.sold+' · '+t('Remaining ','متبقي ')+x.remaining+' · '+t('Reserved ','محجوز ')+x.reserved+' · '+t('Waitlist ','انتظار ')+'<span dir="ltr">'+esc(String(x.waitlist))+'</span>')))
  if(db.ledger)body+=group(t('Latest entries · USD','آخر القيود بالدولار'),db.ledger.slice(0,20).map(x=>box('#'+x.oid.slice(-8)+' · '+date(x.ts),money(x.customer)+' = '+money(x.merchant)+' + '+money(x.platform))))
@@ -440,6 +440,8 @@ async function task(fn){
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible'&&!modal.open&&db&&view!=='feed'&&!document.querySelector('main form'))task(async()=>{await api();render()})
 })
+// Lets an embedding test harness (the private browser preview) ask for a fresh state after it changes the session
+document.addEventListener('unloq:refresh',()=>task(async()=>{await api();render()}))
 document.addEventListener('click',e=>{if(e.target.closest('[data-act]'))task(()=>click(e))})
 document.addEventListener('submit',e=>{e.preventDefault();task(()=>submit(e.target))})
 task(async()=>{
